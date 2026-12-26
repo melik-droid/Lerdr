@@ -40,6 +40,12 @@ space). It hides idle agents and branch names too.
 
 ![The Separate view in dark mode, with the Changes panel open](images/separate.png)
 
+**Keep work and home apart.** Put spaces in groups and see one group at a time. Switch
+in the row at the bottom of the sidebar, or with `⌘⌥←` and `⌘⌥→`. A group where an agent
+needs you is marked there. The `+` makes a group; right-click a group to rename, recolor
+or delete it, and a space to move it to another. Go to, the inbox and the other
+shortcuts still reach all of them.
+
 ### And also
 
 - `Changes +22 −3` in the top row: what the folder in front has changed since its last
@@ -87,6 +93,7 @@ files, with any edits you made to them.<br>
 | `⌘P` | Go to |
 | `⌘J` | Inbox |
 | `⌘B` | hide or show the sidebar |
+| `⌘⌥←` `⌘⌥→` | previous or next group of spaces; with fewer than two, the split beside, as in Herdr |
 | `⌃⇥` | switch agent: hold `⌃`, tap `⇥`, let go |
 | `⌘⇧O` | open the focused pane's folder in an editor |
 | `⌘⇧T` | reopen the last closed tab |

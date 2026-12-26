@@ -1,6 +1,8 @@
 {
   "layout:lerdr": {
     "cmd-b": "lerdr-bar.sidebar",
+    "cmd-alt-right": "lerdr-bar.next-group",
+    "cmd-alt-left": "lerdr-bar.prev-group",
     "cmd-j": "mod.open:lerdr-inbox",
     "cmd-p": "mod.open:lerdr-goto",
     "cmd-shift-o": "mod.open:lerdr-open",

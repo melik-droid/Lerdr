@@ -9,7 +9,8 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, checking, setBadge, window } from "herdr";
 import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
-import { look, icon, iconButton, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop } from "./look.js";
+import { look, icon, iconButton, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
+import { stepGroup } from "./groups.js";
 import { readDiff } from "./git.js";
 
 const SIDEBAR_MS = 260;
@@ -41,6 +42,12 @@ export default class Bar extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "sidebar") this.toggleSidebar(cx);
+        else if (c === "next-group" || c === "prev-group") {
+          // Without another group the keys keep Herdr's meaning: the split beside.
+          const next = c === "next-group", id = stepGroup(groupsNow(), next ? 1 : -1);
+          if (id) goGroup(id);
+          else run("pane.go", { direction: next ? "right" : "left" });
+        }
         // Go to's "Show changes", once the tab it went to is the shown one.
         else if (c === "changes") cx.timer.after(250, (cx) => { this.pending = null; this.showPanel("changes", cx); });
         cx.notify();
@@ -370,6 +377,7 @@ export default class Bar extends View {
   render(cx) {
     const t = look(), opts = layoutOptions(), w = window();
     this.heal(cx);
+    groupsNow(); // the sidebar may be hidden: a new space still joins the group shown
     const space = spaces().find((s) => s.active);
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]),
       ...this.buttons.filter((b) => b.opens === "panel").map((b) => `panel-${b.mod}`)];

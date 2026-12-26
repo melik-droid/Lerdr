@@ -4,7 +4,8 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { layout, layoutOptions, settings, shared, theme, window } from "herdr";
+import { layout, layoutOptions, run, setShared, settings, shared, spaces, theme, window } from "herdr";
+import { settle, openGroup } from "./groups.js";
 
 // The theme, with lerdr's own colors made from its text color where another
 // theme was picked: the selection, the hover, a line on the glass, a key.
@@ -44,7 +45,9 @@ export function lightsWidth() {
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 export const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
 export function spaceColor(t, id) {
-  const c = (shared("space.colors") ?? {})[id] ?? "ansi6";
+  return markColor(t, (shared("space.colors") ?? {})[id] ?? "ansi6");
+}
+export function markColor(t, c) {
   return c.startsWith("#") ? c.slice(0, 7) : (MARK[c] ?? t[c] ?? MARK.ansi6);
 }
 
@@ -67,6 +70,23 @@ export function spaceMark(t, w) {
 export function spaceLabel(name) {
   const emoji = layoutOptions().space_marks !== "letter" && emojiOf(name);
   return emoji ? name.slice(emoji.length).trimStart() || name : name;
+}
+
+// The groups of spaces, up to date with the spaces there are and the one shown
+// (see groups.js); undefined or null without any.
+export const GROUPS = "lerdr.groups";
+export function groupsNow() {
+  const was = shared(GROUPS), sp = spaces();
+  const now = settle(was, sp.map((s) => s.id), sp.find((s) => s.active)?.id ?? null);
+  if (now !== was) setShared(GROUPS, now);
+  return now;
+}
+
+// Shows a group, and the space last looked at in it.
+export function goGroup(id) {
+  const { groups, space } = openGroup(shared(GROUPS), id, spaces().map((s) => s.id));
+  setShared(GROUPS, groups);
+  if (space && !spaces().find((s) => s.id === space)?.active) run("space.select", { id: space });
 }
 
 // ---- states ----

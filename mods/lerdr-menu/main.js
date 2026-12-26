@@ -5,9 +5,11 @@
 // (Apache-2.0), drawn in Lerdr's popup look; a command "worktree" opens the
 // worktree dialog instead.
 
-import { View, svg } from "gpui-kit";
-import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "herdr";
-import { sheet, row, rule, keyLabel, note } from "./sheet.js";
+import { View, div, svg } from "gpui-kit";
+import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec, shared, setShared } from "herdr";
+import { sheet, row, rule, section, keyLabel, note } from "./sheet.js";
+import { groupOf, moveSpace } from "./groups.js";
+import { GROUPS, markColor } from "./look.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -23,7 +25,13 @@ async function checkout(folder, on) {
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
 }
 
-// [label, command, args], or "-" for a line between groups.
+// The other groups a space can move to.
+function moves(space) {
+  const s = shared(GROUPS), others = (s?.list ?? []).filter((g) => g.id !== groupOf(s, space));
+  return others.length ? ["-", "Move to group", ...others.map((g) => [g.name, "group", { space, group: g.id, color: g.color }])] : [];
+}
+
+// [label, command, args], "-" for a line, or any other string for a small heading.
 function items(p, git) {
   p = p ?? {};
   const tg = p.target ?? {};
@@ -64,6 +72,7 @@ function items(p, git) {
         ["Rename", "space.rename", { id: tg.id }],
         ...(git ? ["-", ["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
+        ...moves(tg.id),
         "-",
         ["Close space", "space.close", { id: tg.id }],
       ];
@@ -110,13 +119,14 @@ export default class LerdrMenu extends View {
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+    else if (it[1] === "group") setShared(GROUPS, moveSpace(shared(GROUPS), it[2].space, it[2].group));
     else run(it[1], it[2]);
   }
 
   render() {
     const t = theme();
     const all = items(props(), this.git);
-    const picks = all.filter((it) => it !== "-");
+    const picks = all.filter((it) => typeof it !== "string");
     const n = picks.length;
     return sheet(t, "lerdr-menu").track_focus(this.handle).py(5).text_size(12.8)
       .on_key_down((e, cx) => {
@@ -129,12 +139,14 @@ export default class LerdrMenu extends View {
       })
       .children(all.map((it, i) => {
         if (it === "-") return i > 0 ? rule(t) : null;
+        if (typeof it === "string") return section(t, it).px(13).pt(2);
         const k = picks.indexOf(it);
         const danger = it[1].endsWith(".close");
         const hint = shortcut(it[1], it[2]);
         return row(t, {
           id: `mi-${k}`, on: k === this.at, title: it[0], danger, compact: true,
-          icon: svg(icon(it[1], it[2])).size(14).text_color(danger ? t.blocked : t.muted),
+          icon: it[1] === "group" ? div().size(9).rounded_full().bg(markColor(t, it[2].color))
+            : svg(icon(it[1], it[2])).size(14).text_color(danger ? t.blocked : t.muted),
           onClick: () => this.choose(it), onPoint: (cx) => { if (this.at !== k) { this.at = k; cx.notify(); } },
           meta: [hint ? note(t, hint) : null],
         });

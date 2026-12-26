@@ -19,6 +19,9 @@ Left to right:
   - Space row, 28px: 7px color dot (or a 14px lettered square), name, branch, ahead
     and behind. Agent row, 28px: 14px state circle, name, time since its state changed.
     Helper row, 26px, with tree lines. A question sits under its agent's row.
+  - Along the bottom, 40px: the groups of spaces, centered. The shown one is a 26px pill with an
+    8px color dot and its name, the others are dots, then a + button. Without groups,
+    only the +.
 - **Work column**, solid `surface` (`#ffffff` light, `#0d0d0e` dark), with 1px `border`
   lines (`#e6e7ea` / `#232427`) between its parts:
   - **Top row, 48px**: 28px tabs and +, then Changes with its line counts, Files, other
@@ -50,6 +53,13 @@ secondary text.
 - **Questions**: read off the agent's screen (`hc read`). Clicking a choice reads the
   screen again and presses the key only if the question is the same. The other choices
   fade (130ms), then the block closes. Without numbered choices there is a reply box.
+- **Groups**: the first one takes every space, a later one starts empty and is shown. The
+  list, the heading and the agents are the shown group's; pinned agents stay. Clicking a
+  group, or `cmd-alt-left` and `cmd-alt-right`, slides its page in 32px from its side (240ms) and goes to its last space. A new
+  space joins the group shown, and the sidebar follows the shown space into its group. A
+  group out of sight has the "needs you" mark when an agent there waits. Right-click a
+  group for its name, color and Delete (its spaces go to the first group), a space for
+  Move to group.
 - **Display menu**: Nested or Separate, sort (Separate only), idle agents, branch names.
 - **`cmd-b`** slides the sidebar out in 260ms. It keeps its full width and leaves under
   the window's edge. With the option on Rail it stops at the window buttons' width. The
@@ -70,18 +80,20 @@ secondary text.
   `main` and the hidden `panel`, whose `panel-body` stack holds the shipped `files` and
   `changes`; `status`). `main` has background `border` and a pane gap of 1: that gap is
   the split line.
-- `lerdr-sidebar`: props `{ head }`, none (the list), `{ display }` and `{ add }` (its
-  menus). Rows come from `spaceRows`, `pinnedRows` and `agentRows` in `model.js` as one
+- `lerdr-sidebar`: props `{ head }`, none (the list), `{ display }`, `{ add }` and
+  `{ group }` (its menus). Rows come from `spaceRows`, `pinnedRows` and `agentRows` in `model.js` as one
   flat list. `refs.js` tracks git and machines, from Herdr's `spaces`.
 - `lerdr-bar`: tabs, buttons, both slides, the panel remembered per space, the Dock
-  badge and the agent order. Commands `sidebar` and `changes`.
+  badge and the agent order. Commands `sidebar`, `changes`, `next-group` and
+  `prev-group`.
 - `lerdr-goto` and `lerdr-inbox`: the inbox subclasses Go to (a copy, `goto.js`).
 - `lerdr-status`, `lerdr-pane-header`, `lerdr-menu`, `lerdr-new`, `lerdr-open`,
   `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-macos-toast`: the rest.
   `lerdr-icons` only holds pictures.
 - Copied into each mod that uses them: `model.js` (pure logic), `look.js` (marks and
-  buttons), `ask.js` (questions), `sheet.js` (popups), `git.js` (changed lines).
-- Shared state: `lerdr.view`, and Merdr's `merdr.inbox`, `merdr.recentAgents`,
+  buttons), `ask.js` (questions), `sheet.js` (popups), `git.js` (changed lines),
+  `groups.js` (groups of spaces).
+- Shared state: `lerdr.view`, `lerdr.groups`, and Merdr's `merdr.inbox`, `merdr.recentAgents`,
   `merdr.closed`, `merdr.claude.sessions`, `merdr.sidebar.slide`, `merdr.pane.rects`,
   `merdr.notes.overlay`, `merdr.editor.last`. Files: `data/merdr/`.
 - Programs: `git` (branches; `--no-optional-locks` for changed lines), `hc` (`read`,
