@@ -1,6 +1,7 @@
 // Adds (add) or removes (remove) the package's keys.json bindings in the person's
 // keys.json. Run by install.sh / uninstall.sh with osascript -l JavaScript.
-// add: each key the person's section lacks (a whole section if they lack it); a
+// add: each key the person's section lacks (a whole section if they lack it), and
+// one of ours from an earlier release whose command has changed; a
 // key they bound to something else stays theirs. remove: only keys still bound as
 // ours, and a section left empty by that.
 // Backs the file up before a change. Prints one line per section or key, or one word:
@@ -11,6 +12,8 @@
 //   failed      writing the file or its backup failed
 // In every one-word case the file is left as it was.
 ObjC.import("Foundation");
+// What a key of ours did in an earlier release, and does now.
+const MOVED = { "mod.open:lerdr-inbox": "lerdr-bar.inbox" };
 function exists(p) { return $.NSFileManager.defaultManager.fileExistsAtPath(p); }
 function read(p) {
   const s = $.NSString.stringWithContentsOfFileEncodingError(p, $.NSUTF8StringEncoding, null);
@@ -35,6 +38,7 @@ function run(argv) {
       if (!(name in keys)) { keys[name] = ours[name]; changed = true; out.push("added " + name); continue; }
       if (theirs === null || typeof theirs !== "object" || Array.isArray(theirs)) { out.push("kept " + name); continue; }
       for (const key of Object.keys(ours[name])) {
+        if (theirs[key] in MOVED && MOVED[theirs[key]] === ours[name][key]) { theirs[key] = ours[name][key]; changed = true; out.push("updated " + name + " " + key); continue; }
         if (!(key in theirs)) { theirs[key] = ours[name][key]; changed = true; out.push("added " + name + " " + key); }
         else if (JSON.stringify(theirs[key]) !== JSON.stringify(ours[name][key])) out.push("kept " + name + " " + key);
       }

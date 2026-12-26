@@ -43,6 +43,7 @@ export function inboxAdd(list, note, now, max = 50) {
     level: note.level ?? "info",
     action: note.action ?? null,
     who: note.who ?? null, // the agent's name when it was posted
+    space: note.space ?? null, // and its space's id
     at: now,
   };
   return [entry, ...(Array.isArray(list) ? list : [])].slice(0, max);
@@ -103,8 +104,8 @@ export function isGone(note, terminals) {
   return Boolean(terminal) && !(terminals ?? []).some((t) => t.address === terminal);
 }
 
-export function inboxRemove(list, id) {
-  return (Array.isArray(list) ? list : []).filter((e) => e.id !== id);
+export function inboxRemove(list, ...ids) {
+  return (Array.isArray(list) ? list : []).filter((e) => !ids.includes(e.id));
 }
 
 // What a waiting agent asks, read from its screen (`hc read`): the question, a
@@ -421,15 +422,59 @@ export function diffStat(text) {
   return add || del ? { add, del } : null;
 }
 
-// The inbox: agents that wait, agents that finished unseen, then the kept notes
-// that aren't about one of those. Heads are { head }.
-export function inboxRows(agents, notes) {
+// What an earlier note says happened, without the program's name: Herdr's two
+// about agents ("Claude Code finished"), else null.
+export const noteState = (note) => (/ finished$/i.test(note.title ?? "") ? "done" : / needs you$/i.test(note.title ?? "") ? "blocked" : null);
+
+// The inbox, one row for each agent: those that wait, those that finished unseen,
+// then earlier notes, an agent's all in one row. They are sorted by workspace and
+// in it by space; whoever has something waiting comes first.
+//   rows: a heading, { head, count, group? }, then its rows: { agent, w, place } or
+//     { note, notes, live, w, place }. `note` is the newest of `notes`, `live` its
+//     agent if it still runs, `w` the space, `place` the space's name when the
+//     heading doesn't say it. Headings name the level below the one looked at:
+//     workspaces, or the spaces of one, or nothing for a single space.
+//   scopes: what the view can be narrowed to, in order, [] when there is no choice:
+//     { id: null } for all, { id, group, count }, { id, space, count, parent? }.
+//     A workspace's spaces follow it when it has several here.
+//   scope: the one in effect; one that has emptied falls back to its workspace, or all.
+// `keep(row, space)`: the search.
+export function inboxRows({ agents, notes, spaces = [], groups = null, groupOf = () => null, scope = null, keep = () => true }) {
   const { blocked, done } = attention(agents);
-  const above = new Set([...blocked, ...done].map((a) => a.address));
-  const earlier = (Array.isArray(notes) ? notes : []).filter((e) => !above.has(e.action?.args?.terminal));
-  const part = (head, list) => (list.length ? [{ head }, ...list] : []);
-  return [...part("Needs you", blocked.map((agent) => ({ agent }))), ...part("Finished", done.map((agent) => ({ agent }))),
-    ...part("Earlier", earlier.map((note) => ({ note })))];
+  const above = new Set([...blocked, ...done].map((a) => a.address)), list = groups?.list ?? [];
+  const spaceOf = (note, live) => spaces.find((w) => w.id === (live?.space ?? note.space)) ?? spaces.find((w) => w.name === noteWhere(note).group) ?? null;
+  const same = new Map(); // an agent's notes, newest first
+  for (const note of (Array.isArray(notes) ? notes : [])) {
+    if (above.has(terminalOf(note))) continue;
+    const key = terminalOf(note) ? `${terminalOf(note)} ${noteWhere(note).group}` : note.id;
+    same.set(key, [...(same.get(key) ?? []), note]);
+  }
+  const items = [
+    ...[...blocked, ...done].map((agent) => ({ agent, w: spaces.find((w) => w.id === agent.space) ?? null })),
+    ...[...same.values()].map((all) => {
+      const live = agents.find((a) => a.address === terminalOf(all[0])) ?? null;
+      return { note: all[0], notes: all, live, w: spaceOf(all[0], live) };
+    }),
+  ].filter((r) => keep(r, r.w));
+  // Buckets in the order met, which is by urgency; what has no space goes last.
+  const bucket = (all, key) => [...all.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) ?? []), x]), new Map())].sort((a, b) => Number(a[0] === null) - Number(b[0] === null));
+  const parts = bucket(items, (r) => (r.w && list.find((g) => g.id === groupOf(r.w.id))?.id) ?? null)
+    .map(([id, mine]) => ({ id: `group-${id}`, group: list.find((g) => g.id === id) ?? null, count: mine.length,
+      places: bucket(mine, (r) => r.w?.id ?? null).map(([space, rows]) => ({ id: `space-${space}`, space: rows[0].w, rows, count: rows.length })) }));
+  const named = parts.filter((p) => p.group), scopes = [{ id: null, count: items.length }];
+  const add = (places, parent) => { for (const p of places) if (p.space) scopes.push({ id: p.id, space: p.space, count: p.count, ...(parent ? { parent } : {}) }); };
+  if (named.length > 1) for (const p of named) {
+    scopes.push({ id: p.id, group: p.group, count: p.count });
+    if (p.places.length > 1) add(p.places, p.id);
+  } else add(parts.flatMap((p) => p.places));
+  const at = scopes.length > 2 ? scopes.find((s) => s.id === scope) ?? scopes.find((s) => s.group && s.id === `group-${groupOf(String(scope).slice(6))}`) ?? scopes[0] : scopes[0];
+  const bySpace = (places) => places.flatMap((p) => [{ head: p.space?.name ?? "Other", count: p.count }, ...p.rows.map((r) => ({ ...r, place: "" }))]);
+  const rows = at.space ? parts.flatMap((p) => p.places).find((p) => p.id === at.id).rows.map((r) => ({ ...r, place: "" }))
+    : at.group ? bySpace(parts.find((p) => p.id === at.id).places)
+      : !named.length ? bySpace(parts.flatMap((p) => p.places))
+        : parts.flatMap((p) => [{ head: p.group?.name ?? "Other", count: p.count, ...(p.group ? { group: p.group } : {}) },
+          ...p.places.flatMap((x) => x.rows.map((r) => ({ ...r, place: x.space?.name ?? "" })))]);
+  return { rows, scopes: scopes.length > 2 ? scopes : [], scope: at.id };
 }
 
 // An agent's row label: the name someone gave its pane or its tab, else its live
@@ -447,22 +492,61 @@ export function agentLabel(a, tab, many = false) {
   return telling ? live : program || a.address;
 }
 
-// Go to's rows: agents by state, then every space's other tabs under its name.
-// `tabName(tab, space)` names a tab that has no agent. A filter looks at the
-// space, the tab, the agent and its program. Heads are { head, space? }.
+// Text as a search compares it: no case and no accents, so "kisisel" finds "Kişisel".
+export const plain = (text) => String(text ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
+
+// What a filter lets through: every word of it is somewhere in the texts.
+export function finder(filter) {
+  const words = plain(filter).split(/\s+/).filter(Boolean);
+  return (...texts) => {
+    const all = plain(texts.filter(Boolean).join(" "));
+    return words.every((w) => all.includes(w));
+  };
+}
+
+// Does the filter begin a word of this name? "ho" does in "My home", "ome" doesn't.
+export function names(filter, name) {
+  const f = plain(filter).trim(), n = plain(name);
+  if (!f) return false;
+  for (let at = n.indexOf(f); at >= 0; at = n.indexOf(f, at + 1)) if (at === 0 || !/[\p{L}\p{N}]/u.test(n[at - 1])) return true;
+  return false;
+}
+
+// Go to's commands for a filter. Those where each word of it begins a word come
+// first: "new w" is New workspace, though "New tab" has a w too.
+export function commandRows(commands, filter) {
+  const has = finder(filter), words = plain(filter).split(/\s+/).filter(Boolean);
+  const loose = (c) => Number(!words.every((w) => names(w, `${c.make} ${c.words ?? ""}`)));
+  return commands.filter((c) => has(c.make, c.words)).sort((a, b) => loose(a) - loose(b));
+}
+
+// Go to's rows: agents by state, the workspaces, then every space's other tabs
+// under its name. A filter looks at the workspace, the space, the tab, the agent
+// and its program; a workspace or a space it names comes first, so that Enter
+// goes there. `groups`: the state of groups.js; `groupOf(space id)`: its group's
+// id. `tabName(tab, space)` names a tab that has no agent. Heads are
+// { head, space?, side? }: side names the workspace of a space that isn't in the
+// shown one.
 const STATES = [["blocked", "Needs you"], ["working", "Working"], ["done", "Done"], ["idle", "Idle"]];
-export function gotoRows({ spaces, agents, labelOf, tabName, filter = "" }) {
-  const f = filter.trim().toLowerCase(), has = (...words) => !f || words.filter(Boolean).join(" ").toLowerCase().includes(f);
+export function gotoRows({ spaces, agents, labelOf, tabName, filter = "", groups = null, groupOf = () => null }) {
+  const f = filter.trim(), has = finder(filter), list = groups?.list ?? [];
   const tabs = new Map(spaces.flatMap((w) => w.tabs.map((tab) => [tab.id, { tab, w }])));
+  const group = (space) => list.find((g) => g.id === groupOf(space)), near = (w) => !list.length || groupOf(w.id) === groups.at;
   const out = [];
-  const part = (head, list) => { if (list.length) out.push(head, ...list); };
+  const part = (head, rows) => { if (rows.length) out.push(head, ...rows); };
+  const places = (keep) => part({ head: "Workspaces" }, list.filter(keep).map((g) => ({ key: `group-${g.id}`, group: g, here: g.id === groups.at, spaces: spaces.filter((w) => groupOf(w.id) === g.id) })));
+  if (f) {
+    places((g) => names(f, g.name));
+    part({ head: "Spaces" }, spaces.filter((w) => names(f, w.name)).map((w) => ({ key: `space-${w.id}`, whole: true, w, tab: w.tabs.find((tab) => tab.active) ?? w.tabs[0], name: w.name, side: near(w) ? "" : group(w.id)?.name ?? "" })));
+  }
   for (const [status, head] of STATES) part({ head }, agents
-    .filter((a) => (a.status === "error" ? "blocked" : a.status ?? "idle") === status && has(a.space_name, a.tab_name, labelOf(a), a.program?.name))
+    .filter((a) => (a.status === "error" ? "blocked" : a.status ?? "idle") === status && has(group(a.space)?.name, a.space_name, a.tab_name, labelOf(a), a.program?.name))
     .map((agent) => ({ key: `agent-${agent.address}`, agent, ...tabs.get(agent.tab) })));
-  const taken = new Set(agents.map((a) => a.tab));
-  for (const w of [...spaces].sort((a, b) => Number(b.active) - Number(a.active))) part({ head: w.name, space: w }, w.tabs
+  if (!f && list.length > 1) places(() => true);
+  const taken = new Set(agents.map((a) => a.tab)), rank = (w) => (w.active ? 2 : 0) + (near(w) ? 1 : 0);
+  for (const w of [...spaces].sort((a, b) => rank(b) - rank(a))) part({ head: w.name, space: w, side: near(w) ? "" : group(w.id)?.name ?? "" }, w.tabs
     .filter((tab) => !taken.has(tab.id)).map((tab) => ({ key: `tab-${tab.id}`, tab, w, name: tabName(tab, w) }))
-    .filter((r) => has(w.name, r.tab.name, r.name)));
+    .filter((r) => has(group(w.id)?.name, w.name, r.tab.name, r.name)));
   return out;
 }
 

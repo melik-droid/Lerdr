@@ -68,9 +68,17 @@ secondary text.
   side panel slides in 220ms. A second press turns either round where it is.
 - **Go to** (`cmd-p`), 760px: a 320px list and a detail. Up, Down, Enter; `ctrl-d`
   closes the tab; `cmd-k` opens the actions; Esc closes the actions first, then the
-  panel. With the search empty, `1` to `9` answer and `space` peeks. It opens without
+  panel. A workspace or a space the search names comes first, commands last. With the
+  search empty, `1` to `9` answer and `space` peeks. It opens without
   animation.
-- **Inbox** (`cmd-j`): the same panel over Needs you, Finished and Earlier.
+- **Peek**: a terminal over the tab, 80% of the window, with the keyboard from the
+  start, Esc included. A 40px bar on top: Open, and Close with `cmd-j`,
+  the inbox's key (macOS keeps `cmd-escape` for itself).
+- **Inbox** (`cmd-j`): the same panel over what waits, what finished and earlier notes,
+  one 48px row per agent: state circle (dim once read), name and time, and under it the
+  space and what happened. Headings are the workspaces, the only colored dots; narrowed
+  to one, they are its spaces. A 38px row of filters (all, each workspace, the picked
+  one's spaces) steps with Tab.
 - **Changes count**: read when the folder changes, a turn or command ends, or the
   window comes to the front, and once a minute, at most every 5 seconds.
 - **Focus follows the pointer** into another pane after 100ms.
@@ -86,11 +94,11 @@ secondary text.
   `{ group }` (its menus). Rows come from `spaceRows`, `pinnedRows` and `agentRows` in `model.js` as one
   flat list. `refs.js` tracks git and machines, from Herdr's `spaces`.
 - `lerdr-bar`: tabs, buttons, both slides, the panel remembered per space, the Dock
-  badge and the agent order. Commands `sidebar`, `changes`, `next-group`,
+  badge and the agent order. Commands `sidebar`, `inbox` (closes a peek first), `changes`, `next-group`,
   `prev-group` and `space-1` to `space-9` (the nth space of the group shown).
 - `lerdr-goto` and `lerdr-inbox`: the inbox subclasses Go to (a copy, `goto.js`).
 - `lerdr-status`, `lerdr-pane-header`, `lerdr-menu`, `lerdr-new`, `lerdr-open`,
-  `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-macos-toast`: the rest.
+  `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-peek`, `lerdr-macos-toast`: the rest.
   `lerdr-icons` only holds pictures.
 - Copied into each mod that uses them: `model.js` (pure logic), `look.js` (marks and
   buttons), `ask.js` (questions), `sheet.js` (popups), `git.js` (changed lines),

@@ -24,15 +24,19 @@ each is doing:
 Click a choice, or type a reply. Lerdr reads the agent's screen again first and sends
 nothing if the question has changed.
 
-**Go anywhere with `⌘P`.** Agents by state, then every other tab, with the picked one's
-question or last lines beside the list. With the search empty, `1` to `9` answer and
-`space` peeks at the terminal. `⌘K` lists the rest: pin, open in an editor, show
+**Go anywhere with `⌘P`.** Type a workspace's or a space's name and press Enter to go
+there; accents don't matter. Below are agents by state, every other tab, and commands with
+their keys, from new tab to settings. Beside the list is the picked one's question, last
+lines or spaces. With the search empty, `1` to `9` answer and
+`space` peeks at the terminal, ready to type in; `⌘J` closes the
+peek, as Esc is the agent's. `⌘K` lists the rest: pin, open in an editor, show
 changes, copy the branch, close the tab.
 
 ![Go to in dark mode, with an agent's question and its three choices](images/goto.png)
 
 **Clear your inbox with `⌘J`.** What needs you, what finished, and earlier
-notifications. Answer one and the next is already picked.
+notifications: one row per agent, sorted by workspace and space. Click a workspace
+or a space at the top, or press `⇥`, to see only that one. Answer one and the next is already picked.
 
 **Two sidebars.** The Display button beside *Spaces* switches between **Nested** (agents
 under their space) and **Separate** (spaces above, agents below, by priority or by
@@ -92,7 +96,7 @@ files, with any edits you made to them.<br>
 | Key | Does |
 |---|---|
 | `⌘P` | Go to |
-| `⌘J` | Inbox |
+| `⌘J` | Inbox; while you peek at a terminal, close the peek |
 | `⌘B` | hide or show the sidebar |
 | `⌃1` to `⌃9` | the space at that place in the workspace shown |
 | `⌘1` to `⌘9` | the tab at that place, as in Herdr |

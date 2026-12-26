@@ -41,7 +41,7 @@ export default class LerdrToast extends View {
     if (checking()) return;
     const p = props() ?? {};
     const agent = agentOf(p);
-    const note = { title: p.title || "Herdr", body: p.body ?? "", level: p.level, action: p.action, who: agent ? agentName(agent) : null };
+    const note = { title: p.title || "Herdr", body: p.body ?? "", level: p.level, action: p.action, who: agent ? agentName(agent) : null, space: agent?.space };
     setShared("merdr.inbox", inboxAdd(shared("merdr.inbox"), note, Date.now()));
     // A waiting agent: what it asks, once its prompt is drawn.
     if (agent?.status === "blocked" && cx && layoutOptions().toast_question !== false) {

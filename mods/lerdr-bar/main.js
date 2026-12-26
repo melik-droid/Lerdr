@@ -47,6 +47,12 @@ export default class Bar extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "sidebar") this.toggleSidebar(cx);
+        else if (c === "inbox") {
+          // A peek has the keyboard (a terminal that is no pane's): the key closes it.
+          const at = focused();
+          if (at?.terminal && !at.pane) run("overlay.close");
+          else run("mod.open", { name: "lerdr-inbox" });
+        }
         else if (NTH.includes(c)) {
           const id = nthSpace(groupsNow(), spaces().map((s) => s.id), NTH.indexOf(c) + 1);
           if (id) run("space.select", { id });
@@ -57,8 +63,8 @@ export default class Bar extends View {
           if (id) goGroup(id);
           else run("pane.go", { direction: next ? "right" : "left" });
         }
-        // Go to's "Show changes", once the tab it went to is the shown one.
-        else if (c === "changes") cx.timer.after(250, (cx) => { this.pending = null; this.showPanel("changes", cx); });
+        // Go to's "Show changes" and "Show files", once the tab it went to is the shown one.
+        else if (c === "changes" || c === "files") cx.timer.after(250, (cx) => { this.pending = null; this.showPanel(c, cx); });
         cx.notify();
       }
     });

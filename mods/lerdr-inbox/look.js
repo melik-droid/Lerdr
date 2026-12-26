@@ -4,7 +4,7 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { layout, layoutOptions, run, setShared, settings, shared, spaces, theme, window } from "herdr";
+import { layout, layoutOptions, run, setShared, settings, shared, spaces, theme, window, openOverlay } from "herdr";
 import { settle, openGroup, spaceNumber } from "./groups.js";
 
 // The theme, with lerdr's own colors made from its text color where another
@@ -144,3 +144,8 @@ export const viewOf = () => ({ ...VIEW, ...(shared("lerdr.view") ?? {}) });
 
 // The command that goes to this space (keys.json binds it to ctrl-1 to ctrl-9).
 export const spaceKey = (id) => `lerdr-bar.space-${spaceNumber(shared(GROUPS), spaces().map((s) => s.id), id)}`;
+
+// A terminal over the tab, under lerdr-peek's bar, which says how to close it.
+export const peekAt = (terminal, title) => openOverlay({ kind: "dialog", width: 0.8, height: 0.8, layout: { type: "column", children: [
+  { type: "block", size: { px: 40 }, content: { mod: "lerdr-peek", props: { terminal, title } } },
+  { type: "block", content: { terminal } }] } });

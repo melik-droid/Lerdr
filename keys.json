@@ -12,7 +12,7 @@
     "ctrl-7": "lerdr-bar.space-7",
     "ctrl-8": "lerdr-bar.space-8",
     "ctrl-9": "lerdr-bar.space-9",
-    "cmd-j": "mod.open:lerdr-inbox",
+    "cmd-j": "lerdr-bar.inbox",
     "cmd-p": "mod.open:lerdr-goto",
     "cmd-shift-o": "mod.open:lerdr-open",
     "ctrl-tab": "mod.open:lerdr-switcher",

@@ -15,7 +15,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, spaces, machines, panes, focused, run, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, keys, window, settings, layoutOptions } from "herdr";
 import { ROWS, spaceRows, pinnedRows, agentRows, rowSpot, arrivals, agentLabel, attention, topStatus } from "./model.js";
-import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE, spaceKey } from "./look.js";
+import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE, spaceKey, peekAt } from "./look.js";
 import { groupOf, inGroup, waiting } from "./groups.js";
 import { GroupForm } from "./group.js";
 import { sheet, section, row as menuRow, rule, alpha, shortcut, numberKey } from "./sheet.js";
@@ -128,7 +128,7 @@ export default class Sidebar extends View {
     const said = [blocked.length && `${blocked.length} need${blocked.length === 1 ? "s" : ""} you`, done.length && `${done.length} finished`].filter(Boolean).join(", ");
     return v_flex().flex_none().px(rail ? 0 : PAD).gap(rail ? 2 : 0)
       .child(line("go-to", "search", "Go to", shortcut("mod.open:lerdr-goto"), "Go to", () => run("mod.open", { name: "lerdr-goto" })))
-      .child(line("inbox", "inbox", "Inbox", shortcut("mod.open:lerdr-inbox"), said ? `Inbox: ${said}` : "Inbox", () => run("mod.open", { name: "lerdr-inbox" }), count));
+      .child(line("inbox", "inbox", "Inbox", shortcut("lerdr-bar.inbox"), said ? `Inbox: ${said}` : "Inbox", () => run("mod.open", { name: "lerdr-inbox" }), count));
   }
 
   heading(t, groups) {
@@ -310,7 +310,7 @@ export default class Sidebar extends View {
     const on = k.address === focused()?.terminal;
     return h_flex().id(r.key).h(ROWS.helper).pl(15).pr(8).items_center().rounded(7).cursor_pointer().text_size(12.5)
       .when(on, (el) => el.bg(t.pick)).hover((s) => s.bg(t.point))
-      .on_click(() => (paned ? run("pane.focus", { terminal: k.address }) : run("terminal.peek", { terminal: k.address })))
+      .on_click(() => (paned ? run("pane.focus", { terminal: k.address }) : peekAt(k.address, k.name)))
       .children(r.helper.lines.map((l) => div().self_start().w(9).h(13).mr(5).flex_none()
         .when(Boolean(l), (el) => el.border_l(1).border_color(t.input))
         .when(l === "└" || l === "├", (el) => el.border_b(1).rounded_bl(5))))
