@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
-import { sheet, row, empty, keysLine, list as list_, ROW2 } from "./sheet.js";
+import { sheet, row, empty, keysLine, list as list_, picked, ROW2 } from "./sheet.js";
 import { look, statusMark } from "./look.js";
 import { agents, run, props, closeOverlay, shared, nextCommand } from "herdr";
 import { switcherOrder, agentName } from "./model.js";
@@ -35,7 +35,7 @@ export default class LerdrSwitcher extends View {
   move(by) {
     const n = this.items.length;
     if (n) this.at = (this.at + by + n) % n;
-    this.scroll?.scroll_to_item(this.at);
+    this.scroll?.scroll_to_item(this.at + 1); // the selection is the first child
   }
 
   go() {
@@ -51,7 +51,7 @@ export default class LerdrSwitcher extends View {
     const state = { blocked: "needs you", working: "working", done: "finished" };
     const status = (a) => statusMark(t, a.status, `sw-${a.address}`);
     const item = (a, i) => row(t, {
-      id: `sw-${a.address}`, on: i === this.at, bold: i === this.at,
+      id: `sw-${a.address}`, bold: i === this.at,
       icon: programIcon(a.program, 16, t.foreground) ?? svg("icons/shell.svg").size(16).text_color(t.foreground),
       title: agentName(a),
       sub: [a.space_name, a.focused ? "here" : state[a.status]].filter(Boolean).join(" · "),
@@ -71,7 +71,10 @@ export default class LerdrSwitcher extends View {
         cx.notify();
       })
       .when(!this.items.length, (el) => el.child(empty(t, "No agents running.", "Start one from the + next to the tabs.")))
-      .when(this.items.length > 0, (el) => el.child(list_("switcher-list", this.items.length * ROW2, 8 * ROW2, this.scroll).children(this.items.map(item))))
+      .when(this.items.length > 0, (el) => el.child(list_("switcher-list", this.items.length * ROW2, 8 * ROW2, this.scroll).relative()
+        .child(div().id("sw-pick").absolute().left(6).right(6).h(ROW2).rounded(8).bg(picked(t))
+          .top(6 + this.at * ROW2).spring("top", { response: 180, damping: 0.95 }))
+        .children(this.items.map(item))))
       .child(keysLine(t, [["⌃ ⇥", "Next"], ["⇧ ⇥", "Back"]], "let go of ⌃ to switch"));
   }
 }

@@ -2,7 +2,7 @@
 # Removes what install.sh put in your Herdr app home: the lerdr layout, mods and
 # themes it installed (only those carrying its marker) and the layout:lerdr
 # section of keys.json (only while it is still the one lerdr added; backed up
-# first). Switches the window to Herdr's main layout first when lerdr is showing.
+# first), and lerdr's alert sound in settings.json. Switches the window to Herdr's main layout first when lerdr is showing.
 #
 # Usage: sh uninstall.sh [--home DIR] [--no-switch]
 set -u
@@ -39,6 +39,12 @@ done
 if [ -e "$HOME_DIR/layouts/.lerdr-owned-lerdr" ] || [ -e "$HOME_DIR/layouts/.lerdr-owned-lerdr.json" ]; then
 	rm -f "$HOME_DIR/layouts/lerdr.json" "$HOME_DIR/layouts/.lerdr-owned-lerdr" "$HOME_DIR/layouts/.lerdr-owned-lerdr.json" \
 		&& say "removed layouts/lerdr.json"
+fi
+
+if grep -qs 'mods/lerdr-bar/' "$HOME_DIR/settings.json"; then
+	r=$(osascript -l JavaScript "$TOOLS/sounds.js" "$HOME_DIR/settings.json" "$(date +%Y%m%d-%H%M%S)")
+	if [ "$r" = removed ]; then say "settings: Herdr's own alert sound is back"
+	else echo "lerdr: could not update $HOME_DIR/settings.json; remove lerdr's files from \"sounds\" by hand" >&2; fi
 fi
 
 if [ -f "$HOME_DIR/keys.json" ] && [ -f "$SRC/keys.json" ]; then

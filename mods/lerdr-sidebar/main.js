@@ -48,6 +48,8 @@ export default class Sidebar extends View {
     this.pressed = null; // a space being dragged
     this.over = null;
     this.hover = null;
+    this.states = null; // agent -> its last status, to see one finish
+    this.lit = new Map(); // agents that just finished -> 1, then 0 while the light goes
     this.marked = new Set(); // spaces picked with cmd-click, to move together
     try { this.folded = new Set(JSON.parse(localStorage.getItem("folded") ?? "[]")); } catch { this.folded = new Set(); }
     // The times beside the agents.
@@ -191,6 +193,19 @@ export default class Sidebar extends View {
       });
   }
 
+  // An agent that finishes out of sight lights its row up once. The light is
+  // drawn full, then GPUI fades it; after that nothing of it is left.
+  finishes(all, cx) {
+    const was = this.states;
+    this.states = new Map(all.map((a) => [a.address, a.status]));
+    for (const a of all) {
+      if (a.status !== "done" || a.focused || !was?.has(a.address) || was.get(a.address) === "done" || this.lit.has(a.address)) continue;
+      this.lit.set(a.address, 1);
+      cx.timer.after(200, (cx) => { this.lit.set(a.address, 0); cx.notify(); });
+      cx.timer.after(1300, (cx) => { this.lit.delete(a.address); cx.notify(); });
+    }
+  }
+
   chevron(t, id, open, onClick) {
     return div().id(id).size(18).flex_none().flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.pick).text_color(t.foreground)).on_mouse_down("left", stop)
@@ -281,6 +296,8 @@ export default class Sidebar extends View {
     const fresh = a.status === "done" && !a.focused, needs = a.status === "blocked";
     return this.hovers(h_flex().id(r.key).relative().h(ROWS.agent).px(8).gap(8).items_center().rounded(7).cursor_pointer(), r.key, ROWS.agent, t, r.on)
       .when(r.on && !this.spot, (el) => el.bg(t.pick))
+      .when(this.lit.has(a.address), (el) => el.child(div().id(`lit-${a.address}`).absolute().top(0).left(0).right(0).h(ROWS.agent).rounded(7)
+        .bg(alpha(t.done, "47")).opacity(this.lit.get(a.address)).transition("opacity", { duration: 1000, easing: "ease-out" })))
       .on_click(() => { this.marked.clear(); run("pane.focus", { pane: a.pane }); })
       .on_mouse_down("right", () => openOverlay({ mod: "lerdr-menu", kind: "popup", width: 230, height: 380, props: { tab: "tab", target: { id: a.tab, space: a.space } } }))
       .tooltip([this.labels.get(a.address), a.program?.name].filter(Boolean).join(" · "))
@@ -491,6 +508,7 @@ export default class Sidebar extends View {
     this.colors();
     const all = agents(), live = terminals().filter((x) => x.state === "live");
     this.asks.sync(all.filter((a) => a.status === "blocked"), cx);
+    this.finishes(all, cx);
     this.listed = new Map(all.map((a) => [a.address, a.status]));
     // An agent's helpers, depth first, each with the tree lines in front of it.
     const kids = (address, lead = []) => {

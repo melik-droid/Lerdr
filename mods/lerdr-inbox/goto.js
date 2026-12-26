@@ -8,7 +8,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, ScrollHandle } from "gpui-base";
 import { agents, spaces, panes, home, run, hc, props, closeOverlay, openOverlay, setShared, shared, terminals, checking } from "herdr";
-import { agentLabel, paneTitle, shortFolder, gotoRows, commandRows, finder, inboxRows, inboxRemove, noteWhere, noteState, isGone, tailOf, ago } from "./model.js";
+import { agentLabel, stackTop, paneTitle, shortFolder, gotoRows, commandRows, finder, inboxRows, inboxRemove, noteWhere, noteState, isGone, tailOf, ago } from "./model.js";
 import { Asks, programIcon } from "./ask.js";
 import { look, icon, statusMark, spaceMark, diffMark, keyCap, duration, markColor, goGroup, GROUPS, peekAt } from "./look.js";
 import { groupOf } from "./groups.js";
@@ -52,6 +52,7 @@ export default class Goto extends View {
     this.menu = null; // the actions' picked line while they show
     this.detail = null; // { key, text, diff }: what the right column has read
     this.shown = true; // false for a frame when the detail changes, so it fades in
+    this.risen = false; // drawn a little high and clear once, then GPUI brings it in
     this.machines = [];
     this.scope = null; // the inbox: the workspace or space it is narrowed to
     this.scopes = [];
@@ -62,7 +63,7 @@ export default class Goto extends View {
       this.filter = value;
       this.sel = null;
       this.at = 0;
-      this.scroll.scroll_to_item(0);
+      this.scroll.scroll_to_item(1); // the selection is the first child
       cx.notify();
     });
     this.input.on("submit", (_e, cx) => (this.menu === null ? this.open(this.picked()) : this.act(this.actions(this.picked())[this.menu], cx)));
@@ -75,6 +76,7 @@ export default class Goto extends View {
     }
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
+    cx.timer.after(16, (cx) => { this.risen = true; cx.notify(); });
     if (checking()) return;
     // The picked one's last lines, kept current while the panel is open.
     cx.timer.every(2000, (cx) => { if (this.detail) this.read(this.detail.key, cx, true); this.asks.refresh(agents().filter((a) => a.status === "blocked"), cx); });
@@ -141,7 +143,7 @@ export default class Goto extends View {
     this.scope = id;
     this.sel = null;
     this.at = 0;
-    this.scroll.scroll_to_item(0);
+    this.scroll.scroll_to_item(1); // the selection is the first child
     cx.notify();
   }
 
@@ -278,7 +280,7 @@ export default class Goto extends View {
       if (n) {
         this.at = (this.at + (e.key === "down" ? 1 : n - 1)) % n;
         this.sel = picks[this.at].key;
-        this.scroll.scroll_to_item(this.at === 0 ? 0 : rows.indexOf(picks[this.at]));
+        this.scroll.scroll_to_item(this.at === 0 ? 1 : rows.indexOf(picks[this.at]) + 1);
       }
       return taken();
     }
@@ -290,7 +292,7 @@ export default class Goto extends View {
 
   // ---- drawing ----
 
-  row(t, r, on, cx) {
+  row(t, r, cx) {
     const point = (over, cx) => { if (over && this.menu === null && this.sel !== r.key) { this.sel = r.key; cx.notify(); } };
     const a = r.agent, here = r.w?.active && r.tab?.active;
     const [mark, title, side] = a ? [statusMark(t, a.status, `go-mark-${a.address}`), this.label(a), a.space_name]
@@ -300,7 +302,7 @@ export default class Goto extends View {
           : [svg(icon(r.icon)).size(14).flex_none().text_color(t.dim), r.make, ""];
     const press = r.make && r.action ? shortcut(r.action) : "";
     return h_flex().id(`go-${r.key}`).h(ROW).mx(8).px(8).gap(10).flex_none().items_center().rounded(7).cursor_pointer()
-      .when(on, (el) => el.bg(t.pick)).on_hover(point)
+      .on_hover(point)
       .on_click(() => this.open(r)).child(mark)
       .child(div().flex_1().min_w(0).truncate().child(title))
       .when(Boolean(side), (el) => el.child(div().flex_none().max_w(110).truncate().text_size(12).text_color(t.dim).child(side)))
@@ -309,13 +311,13 @@ export default class Goto extends View {
 
   // An inbox row, like a mail: what it is about, and under it where and what. What
   // wants the person is in full color, the rest is read.
-  mail(t, r, on) {
+  mail(t, r) {
     const a = r.agent, state = a ? a.status : noteState(r.note), gone = !a && isGone(r.note, terminals());
     const what = a ? (state === "done" ? "Finished" : "Needs you") : state === "done" ? "Finished" : state === "blocked" ? "Needed you" : r.note.who ? r.note.title : r.note.body;
     const mark = a ? statusMark(t, state, `go-mark-${a.address}`)
       : svg(icon(state === "done" ? "status-done" : state === "blocked" || r.note.level === "error" ? "status-need" : "inbox")).size(14).flex_none().text_color(r.note.level === "error" ? t.blocked : t.dim);
     return h_flex().id(`go-${r.key}`).h(MAIL).mx(8).px(8).gap(10).flex_none().items_center().rounded(7).cursor_pointer()
-      .when(on, (el) => el.bg(t.pick)).on_hover((over, cx) => { if (over && this.menu === null && this.sel !== r.key) { this.sel = r.key; cx.notify(); } })
+      .on_hover((over, cx) => { if (over && this.menu === null && this.sel !== r.key) { this.sel = r.key; cx.notify(); } })
       .on_click(() => this.open(r)).child(div().h(37).pt(2).flex_none().child(mark))
       .child(v_flex().flex_1().min_w(0).gap(1)
         .child(h_flex().h(18).gap(8).items_center()
@@ -335,6 +337,15 @@ export default class Goto extends View {
     return h_flex().id("go-scopes").flex_none().h(CHIPS).px(8).gap(2).items_center().border_b(1).border_color(t.border).text_size(12).overflow_x_scrollbar()
       .children(this.scopes.filter((s) => !s.parent).map(chip))
       .when(under.length > 0, (el) => el.child(div().flex_none().w(1).h(14).mx(6).bg(t.border)).children(under.map(chip)));
+  }
+
+  // One selection springs to the picked row, as in the sidebar. A search or a
+  // filter draws a new list, so there it starts in place.
+  slider(t, rows) {
+    const at = stackTop(rows.map((r) => (r.key ? (this.inbox ? MAIL : ROW) : HEAD)), rows.findIndex((r) => r.key === this.sel));
+    if (!at) return div();
+    return div().id(`go-pick-${this.scope ?? ""}-${this.filter}`).absolute().left(8).right(8).h(at.height).rounded(7).bg(t.pick)
+      .top(at.top + (rows[0]?.head ? 0 : 8)).spring("top", { response: 180, damping: 0.95 });
   }
 
   dot(t, group) {
@@ -420,6 +431,10 @@ export default class Goto extends View {
       .child(label).children(keys.map((k) => keyCap(t, k)));
     const notes = this.inbox && (shared("merdr.inbox") ?? []).length > 0;
     return sheet(t, this.inbox ? "lerdr-inbox" : "lerdr-goto").relative().track_focus(this.handle)
+      // The frame is drawn here (mod.json: frame none), so it comes in with what it holds.
+      .rounded(10).border(1).border_color(t.border).shadow_lg()
+      .top(this.risen ? 0 : -8).opacity(this.risen ? 1 : 0)
+      .transition("top", { duration: 140, easing: "ease-out" }).transition("opacity", { duration: 100, easing: "ease-out" })
       .on_key_down((e, cx) => this.key(e, cx))
       .when(this.inbox, (el) => el.key_context("LerdrInbox").on_action("inbox.next", (_e, cx) => this.step(1, cx)).on_action("inbox.prev", (_e, cx) => this.step(-1, cx)))
       // Esc closes the actions first; with none, Herdr closes the panel.
@@ -430,8 +445,9 @@ export default class Goto extends View {
         this.filter ? empty(t, `Nothing matches “${this.filter}”.`, "Try a workspace, a space, an agent or a command.")
           : empty(t, "You're all caught up.", "Agents that need you or finish show up here."))))
       .when(picks.length > 0, (el) => el.child(h_flex().h(tall).min_h(0).items_start()
-        .child(v_flex().id("go-list").w(LIST).h(tall).flex_none().pb(8).when(!rows[0]?.head, (el) => el.pt(8)).overflow_y_scrollbar().track_scroll(this.scroll).border_r(1).border_color(t.border)
-          .children(rows.map((r) => (r.key ? (this.inbox ? this.mail(t, r, r.key === this.sel) : this.row(t, r, r.key === this.sel, cx)) : this.inbox
+        .child(v_flex().id("go-list").relative().w(LIST).h(tall).flex_none().pb(8).when(!rows[0]?.head, (el) => el.pt(8)).overflow_y_scrollbar().track_scroll(this.scroll).border_r(1).border_color(t.border)
+          .child(this.slider(t, rows))
+          .children(rows.map((r) => (r.key ? (this.inbox ? this.mail(t, r) : this.row(t, r, cx)) : this.inbox
             ? h_flex().h(HEAD).px(16).pt(8).gap(8).flex_none().items_center().text_size(12).when(Boolean(r.group), (x) => x.child(div().w(14).flex_none().flex().justify_center().child(this.dot(t, r.group))))
               .child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child(r.head)).child(div().flex_none().text_color(t.dim).child(String(r.count)))
             : h_flex().h(HEAD).px(16).pt(8).gap(6).flex_none().items_center()

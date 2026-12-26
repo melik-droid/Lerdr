@@ -1,17 +1,19 @@
 // lerdr's top row, over the terminals: the shown space's tabs, then Changes and
 // Files, other mods' buttons, the editor, past sessions, notes and Settings. The
 // layout makes it a place to drag the window by; its own controls stop the press.
-// It also moves the sidebar and the side panel, and keeps the Dock badge.
+// It also moves the sidebar and the side panel, and keeps the Dock badge and the
+// alert sound.
 //
 // Tabs from Herdr's tabs mod and the panel handling from its toolbar (Apache-2.0).
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, checking, setBadge, window } from "herdr";
+import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, window } from "herdr";
 import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
 import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
 import { stepGroup, nthSpace } from "./groups.js";
 import { readDiff } from "./git.js";
+import { withSound } from "./sounds.js";
 import { numberKey } from "./sheet.js";
 
 // ctrl-1 to ctrl-9 (keys.json): the nth space the sidebar lists.
@@ -392,8 +394,28 @@ export default class Bar extends View {
     return { count, urgent: blocked.length > 0 };
   }
 
+  // Settings › Look › Alert sound, written where Herdr reads it: once when lerdr
+  // shows, and when the choice changes. Herdr may be saving the same file, so a
+  // write that comes too late reads it again.
+  keepSound(choice, cx) {
+    if (checking() || this.sound === choice) return;
+    this.sound = choice;
+    const file = `${appHome()}/settings.json`;
+    cx.spawn(async (cx) => {
+      for (let i = 0; i < 3 && this.sound === choice; i++) {
+        try {
+          const text = await readTextFile(file), next = withSound(text, choice);
+          if (next !== null) await writeTextFile(file, next, text);
+          return;
+        } catch {}
+        await new Promise((done) => cx.timer.after(400, done));
+      }
+    });
+  }
+
   render(cx) {
     const t = look(), opts = layoutOptions(), w = window();
+    this.keepSound(opts.alert_sound, cx);
     this.heal(cx);
     groupsNow(); // the sidebar may be hidden: a new space still joins the group shown
     const space = spaces().find((s) => s.active);

@@ -152,6 +152,22 @@
         }
       ]
     },
+    "alert_sound": {
+      "kind": "choice",
+      "label": "Alert sound",
+      "description": "What plays when an agent finishes or needs you, in every layout. Sounds you set yourself in settings.json stay.",
+      "default": "wood",
+      "choices": [
+        {
+          "value": "wood",
+          "label": "Wood"
+        },
+        {
+          "value": "herdr",
+          "label": "Herdr's"
+        }
+      ]
+    },
     "toast_question": {
       "kind": "switch",
       "label": "Question in notifications",

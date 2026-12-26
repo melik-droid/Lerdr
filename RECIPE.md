@@ -48,8 +48,10 @@ secondary text.
 
 - **States**: blocked is a filled circle with a mark, working a ring that turns every
   1.4s, done a filled circle with a check, idle an empty ring. Resting states cross-fade
-  in 160ms. A done agent you haven't looked at has a bold name.
-- **Selection** springs to its row or tab (response 220ms, damping 0.9). Hover fades in
+  in 160ms. A done agent you haven't looked at has a bold name. When an agent finishes out of
+  sight, its row lights up in the done color once and fades in a second.
+- **Selection** springs to its row or tab (response 220ms, damping 0.9; in Go to, the inbox
+  and the switcher 180ms, 0.95, and in place after a search). Hover fades in
   120ms. New rows open to their height in 220ms and slide in 16px.
 - **Questions**: read off the agent's screen (`hc read`). Clicking a choice reads the
   screen again and presses the key only if the question is the same. The other choices
@@ -69,8 +71,8 @@ secondary text.
 - **Go to** (`cmd-p`), 760px: a 320px list and a detail. Up, Down, Enter; `ctrl-d`
   closes the tab; `cmd-k` opens the actions; Esc closes the actions first, then the
   panel. A workspace or a space the search names comes first, commands last. With the
-  search empty, `1` to `9` answer and `space` peeks. It opens without
-  animation.
+  search empty, `1` to `9` answer and `space` peeks. It comes down
+  8px and fades in (140ms); typing works from the start.
 - **Peek**: a terminal over the tab, 80% of the window, with the keyboard from the
   start, Esc included. A 40px bar on top: Open, and Close with `cmd-j`,
   the inbox's key (macOS keeps `cmd-escape` for itself).
@@ -79,6 +81,9 @@ secondary text.
   space and what happened. Headings are the workspaces, the only colored dots; narrowed
   to one, they are its spaces. A 38px row of filters (all, each workspace, the picked
   one's spaces) steps with Tab.
+- **Alert sound**: `wood-done.mp3` rises (G3, D4), `wood-blocked.mp3` knocks twice and falls
+  (D4, D4, A3); no echo, about half a second. `lerdr-bar` writes the choice (`sounds.js`) to
+  `sounds` in `settings.json`, once at start and when it changes.
 - **Changes count**: read when the folder changes, a turn or command ends, or the
   window comes to the front, and once a minute, at most every 5 seconds.
 - **Focus follows the pointer** into another pane after 100ms.
@@ -116,6 +121,8 @@ secondary text.
 - Never keep a `cx`. An animation that kept a click's `cx` froze half way.
 - Herdr handles Esc itself. To close something inside a popup first, take the
   `overlay.close` action on the popup's root while it is open.
+- Herdr draws a popup's frame at once, so a popup that moves in needs `"frame": "none"` in
+  its `mod.json` and draws its own. A notification's frame can't be dropped.
 - Overlays stacked as popups close together, so the actions menu is drawn inside Go to.
 - `colors.background` has to end in `00`, or it hides the glass.
 - `window_blur` only blurs what is behind the window.

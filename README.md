@@ -113,7 +113,12 @@ files, with any edits you made to them.<br>
 
 **Settings › Look** has a switch for most things: how much shows through the glass,
 whether the sidebar slides away or folds to a rail, color dots or letters for spaces,
-which buttons the top row has, whether tabs and spaces show their `⌘1` and `⌃1`, and what the inbox and the Dock badge count.
+which buttons the top row has, whether tabs and spaces show their `⌘1` and `⌃1`, what the
+inbox and the Dock badge count, and the alert sound.
+
+**Alert sound.** When an agent finishes or needs you, Lerdr plays short, low wooden notes.
+Set *Alert sound* to *Herdr's* for the original. Herdr keeps one sound for all layouts, so
+your choice plays in the others too. A sound you set yourself in `settings.json` stays.
 
 To change colors, copy `themes/lerdr-light.json` or `lerdr-dark.json` under a new name
 and edit the copy, so an update doesn't undo it.

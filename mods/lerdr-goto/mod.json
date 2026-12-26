@@ -2,7 +2,7 @@
   "place": "none",
   "title": "Go to",
   "focusable": true,
-  "overlay": { "kind": "popup", "at": "top", "offset": 96, "width": 760, "height": 0.8 },
+  "overlay": { "kind": "popup", "at": "top", "offset": 96, "width": 760, "height": 0.8, "frame": "none" },
   "palette": [
     { "title": "Go to…", "command": "mod.open", "args": { "name": "lerdr-goto" }, "words": "picker jump switch tab space agent find" }
   ]
