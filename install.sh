@@ -122,5 +122,5 @@ if [ "$CHECK" -eq 1 ]; then
 	say "all mods checked"
 fi
 if [ "$SWITCH" -eq 1 ]; then
-	herdr-app do layout.switch '{"name":"lerdr"}' >/dev/null && say "switched to lerdr (ctrl-shift-l switches back)"
+	herdr-app do layout.switch '{"name":"lerdr"}' >/dev/null && say "switched to lerdr (cmd-shift-l switches back)"
 fi
