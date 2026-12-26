@@ -59,11 +59,11 @@ space). It hides idle agents and branch names too.
 You need macOS and Herdr 0.1.19 or newer. Built and tried on 0.1.21.
 
 ```sh
-git clone https://github.com/melik-droid/lerdr
-sh lerdr/install.sh
+git clone https://github.com/melik-droid/Lerdr
+sh Lerdr/install.sh
 ```
 
-Or ask your agent in Herdr: *Add this Herdr layout: https://github.com/melik-droid/lerdr*
+Or ask your agent in Herdr: *Add this Herdr layout: https://github.com/melik-droid/Lerdr*
 
 The installer copies the layout, its mods and two themes into `~/.config/herdr-app`,
 adds the keys below, checks the mods and switches to Lerdr. It never overwrites a
@@ -76,9 +76,9 @@ Lerdr's section stays yours. `⌘⇧L` takes you back to your other layouts.
 | `--no-check` | skip the version check and `herdr-app check` |
 | `--home DIR` | install into another Herdr home |
 
-**Update:** `git -C lerdr pull && sh lerdr/install.sh`. This replaces Lerdr's own
+**Update:** `git -C Lerdr pull && sh Lerdr/install.sh`. This replaces Lerdr's own
 files, with any edits you made to them.<br>
-**Uninstall:** `sh lerdr/uninstall.sh`. It removes only what the installer added.
+**Uninstall:** `sh Lerdr/uninstall.sh`. It removes only what the installer added.
 
 ## Keys
 
@@ -108,6 +108,19 @@ top row, as a side panel or a tab:
 ```json
 { "button": { "label": "Board", "opens": "panel", "order": 1 } }
 ```
+
+**A thin cursor.** Herdr draws the cursor your shell asks for, and a block when it asks
+for none. For a bar, in zsh, add this to `~/.zshrc`:
+
+```sh
+if [[ -n $HC_TERMINAL_ID ]]; then
+  autoload -Uz add-zsh-hook
+  _bar_cursor() { printf '\e[6 q' }
+  add-zsh-hook precmd _bar_cursor
+fi
+```
+
+Herdr 0.1.21 doesn't blink the cursor, whichever style is asked for.
 
 ### Claude's limits
 
