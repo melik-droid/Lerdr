@@ -6,7 +6,7 @@ One frosted sidebar with your agents in it, one plain surface for your terminals
 and color only where an agent needs you.
 </p>
 
-![Lerdr in light mode: the sidebar with an open question, a working agent and its changes](preview.png)
+![Lerdr in light mode: the Work workspace in the sidebar with an open question, a working agent and its changes](preview.png)
 
 ## Highlights
 
