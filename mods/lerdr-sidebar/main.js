@@ -18,6 +18,7 @@ import { ROWS, spaceRows, pinnedRows, agentRows, rowSpot, arrivals, agentLabel, 
 import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE, spaceKey, peekAt } from "./look.js";
 import { groupOf, inGroup, waiting } from "./groups.js";
 import { GroupForm } from "./group.js";
+import { menuClosed, opens, under, over } from "./menus.js";
 import { sheet, section, row as menuRow, rule, alpha, shortcut, numberKey } from "./sheet.js";
 import { Asks } from "./ask.js";
 import { Refs } from "./refs.js";
@@ -33,7 +34,12 @@ function ride(el) {
     .child(full ? el.absolute().top(0).bottom(0).right(0).w(full) : el.size_full());
 }
 
+const FORM = { first: 230, more: 146 }; // the New workspace popup's height; the first explains itself
+
 export default class Sidebar extends View {
+  // Its popups (Display, New space, a workspace) are copies of this mod too.
+  async close() { menuClosed(props()?.menu); }
+
   init(_props, cx) {
     const p = props() ?? {};
     if (p.group) this.form = new GroupForm(p.group, cx);
@@ -115,31 +121,33 @@ export default class Sidebar extends View {
   tops(t, rail) {
     const { blocked, done } = attention(agents());
     const count = layoutOptions().bell_counts === "needs" ? blocked.length : blocked.length + done.length;
-    const line = (id, file, label, key, tip, go, n = 0) => {
+    const line = (id, file, label, key, tip, name, n = 0) => {
+      const go = () => run("mod.open", { name });
       const tone = blocked.length ? t.blocked : t.dim;
-      if (rail) return h_flex().flex_none().justify_center().child(h_flex().id(id).relative().w(32).h(28).rounded(7).items_center().justify_center()
-        .text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.point).text_color(t.foreground)).tooltip(tip).on_click(go)
+      if (rail) return h_flex().flex_none().justify_center().child(opens(h_flex().id(id).relative().w(32).h(28).rounded(7).items_center().justify_center()
+        .text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.point).text_color(t.foreground)).tooltip(tip), name, go)
         .child(svg(icon(file)).size(15))
         .when(n > 0, (el) => el.child(div().absolute().top(3).right(3).size(7).rounded_full().bg(tone))));
-      return h_flex().id(id).h(ROWS.agent).px(8).gap(8).flex_none().items_center().rounded(7).text_color(t.muted).cursor_pointer()
-        .hover((s) => s.bg(t.point).text_color(t.foreground)).on_click(go)
+      return opens(h_flex().id(id).h(ROWS.agent).px(8).gap(8).flex_none().items_center().rounded(7).text_color(t.muted).cursor_pointer()
+        .hover((s) => s.bg(t.point).text_color(t.foreground)), name, go)
         .child(svg(icon(file)).size(14).flex_none()).child(div().flex_1().child(label))
         .when(n > 0, (el) => el.child(div().flex_none().text_size(12).font_medium().text_color(tone).child(n > 99 ? "99+" : String(n))))
         .when(Boolean(key), (el) => el.child(keyCap(t, key)));
     };
     const said = [blocked.length && `${blocked.length} need${blocked.length === 1 ? "s" : ""} you`, done.length && `${done.length} finished`].filter(Boolean).join(", ");
     return v_flex().flex_none().px(rail ? 0 : PAD).gap(rail ? 2 : 0)
-      .child(line("go-to", "search", "Go to", shortcut("mod.open:lerdr-goto"), "Go to", () => run("mod.open", { name: "lerdr-goto" })))
-      .child(line("inbox", "inbox", "Inbox", shortcut("lerdr-bar.inbox"), said ? `Inbox: ${said}` : "Inbox", () => run("mod.open", { name: "lerdr-inbox" }), count));
+      .child(line("go-to", "search", "Go to", shortcut("mod.open:lerdr-goto"), "Go to", "lerdr-goto"))
+      .child(line("inbox", "inbox", "Inbox", shortcut("lerdr-bar.inbox"), said ? `Inbox: ${said}` : "Inbox", "lerdr-inbox", count));
   }
 
   heading(t, groups) {
     const group = groups?.list.find((g) => g.id === groups.at);
-    const open = (p, height) => () => openOverlay({ mod: "lerdr-sidebar", kind: "popup", width: 236, height, props: p });
+    const menu = (name, file, height) => opens(iconButton(t, name, file, null, 24), name,
+      (button) => openOverlay({ mod: "lerdr-sidebar", kind: "popup", at: under(button), width: 236, height, props: { [name]: true, menu: name } })).text_color(t.dim);
     return h_flex().flex_none().h(34).pt(8).pl(PAD + 8).pr(PAD + 2).items_center().text_size(12).font_medium().text_color(t.dim)
       .child(div().flex_1().min_w(0).truncate().child(group?.name ?? "Spaces"))
-      .child(iconButton(t, "display", "display", open({ display: true }, 260), 24).text_color(t.dim).tooltip("Display"))
-      .child(iconButton(t, "add", "plus", open({ add: true }, 220), 24).text_color(t.dim).tooltip("New space or machine"));
+      .child(menu("display", "display", 260).tooltip("Display"))
+      .child(menu("add", "plus", 220).tooltip("New space or machine"));
   }
 
   // ---- groups ----
@@ -147,24 +155,25 @@ export default class Sidebar extends View {
   // The groups along the bottom: the shown one by name, the others as dots, with
   // the "needs you" mark beside one where an agent waits. On the rail, one column.
   groupBar(t, groups, rail) {
-    const form = (group) => () => openOverlay({ mod: "lerdr-sidebar", kind: "popup", width: 236, height: 260, props: { group } });
+    const form = (group, at = "pointer") => openOverlay({ mod: "lerdr-sidebar", kind: "popup", at, width: 236, height: 260, props: { group, menu: `group-${group}` } });
+    const create = (button) => form("new", over(button, cells.length ? FORM.more : FORM.first, settings()?.zoom || 1));
     const calls = groups?.list?.length ? waiting(groups, agents()) : new Set();
     const cells = (groups?.list ?? []).map((g) => {
       const on = g.id === groups.at, needs = calls.has(g.id);
       return h_flex().id(`group-${g.id}`).h(26).min_w(26).flex_none().px(on && !rail ? 9 : 5).gap(5).items_center().justify_center().rounded(7).cursor_pointer()
         .when(on, (el) => el.bg(t.pick)).when(!on, (el) => el.hover((s) => s.bg(t.point)))
         .tooltip(needs ? `${g.name}: an agent needs you` : g.name)
-        .on_click((_e, cx) => { goGroup(g.id); cx.notify(); }).on_mouse_down("right", form(g.id))
+        .on_click((_e, cx) => { goGroup(g.id); cx.notify(); }).on_mouse_down("right", () => form(g.id))
         .child(div().size(8).flex_none().rounded_full().bg(markColor(t, g.color)))
         .when(on && !rail, (el) => el.child(div().max_w(96).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(g.name)))
         .when(needs, (el) => el.child(statusMark(t, "blocked", `group-mark-${g.id}`, 12)));
     });
-    const add = iconButton(t, "group-add", "plus", form("new"), 24).text_color(t.dim).tooltip(cells.length ? "New workspace" : "New workspace, to keep spaces apart");
+    const add = opens(iconButton(t, "group-add", "plus", null, 24), "group-new", create).text_color(t.dim).tooltip(cells.length ? "New workspace" : "New workspace, to keep spaces apart");
     if (rail) return v_flex().flex_none().py(8).gap(2).items_center().children(cells).child(add);
     // Before the first group a bare + would say nothing: it is spelled out.
     if (!cells.length) return h_flex().flex_none().h(40).px(PAD).items_center().justify_center()
-      .child(h_flex().id("group-first").h(26).px(9).gap(6).items_center().rounded(7).cursor_pointer().text_size(12.5).text_color(t.dim)
-        .hover((s) => s.bg(t.point).text_color(t.foreground)).tooltip("Keep spaces apart, like work and home").on_click(form("new"))
+      .child(opens(h_flex().id("group-first").h(26).px(9).gap(6).items_center().rounded(7).cursor_pointer().text_size(12.5).text_color(t.dim)
+        .hover((s) => s.bg(t.point).text_color(t.foreground)).tooltip("Keep spaces apart, like work and home"), "group-new", create)
         .child(svg(icon("plus")).size(12)).child("New workspace"));
     return h_flex().flex_none().h(40).px(PAD).gap(2).items_center()
       .child(div().w(24).flex_none()) // as wide as the +, so the groups sit in the middle

@@ -32,7 +32,7 @@ Left to right:
     title, folder and branch, state, and four buttons. Unfocused panes fade
     (`veil` 0.4). There is no focus ring.
   - **Side panel, 368px**, hidden at first: Herdr's own Files or Changes.
-  - **Strip, 30px**: machine, branch, background jobs, Claude's limits, commands key.
+  - **Strip, 30px**: machine, branch, background jobs, plan limits, commands key.
 
 Type: Menlo in terminals, the system font elsewhere, 13px in lists and 12px for
 secondary text.
@@ -53,9 +53,11 @@ secondary text.
 - **Selection** springs to its row or tab (response 220ms, damping 0.9; in Go to, the inbox
   and the switcher 180ms, 0.95, and in place after a search). Hover fades in
   120ms. New rows open to their height in 220ms and slide in 16px.
-- **Questions**: read off the agent's screen (`hc read`). Clicking a choice reads the
-  screen again and presses the key only if the question is the same. The other choices
-  fade (130ms), then the block closes. Without numbered choices there is a reply box.
+- **Questions**: read off the agent's screen (`hc read`). What it is about (the
+  command to run) stands above it, up to 6 lines. Clicking a choice reads the screen again
+  and presses the key only if the whole prompt is the same, not just its question; one
+  press at a time, and none for 700ms after another question took its place. The other
+  choices fade (130ms), then the block closes; if the key didn't go through, it comes back. Without numbered choices there is a reply box.
 - **Groups**: the first one takes every space, a later one starts empty and is shown. The
   list, the heading and the agents are the shown group's; pinned agents stay. Clicking a
   group, or `cmd-alt-left` and `cmd-alt-right`, slides its page in 32px from its side (240ms) and goes to its last space. A new
@@ -84,6 +86,13 @@ secondary text.
 - **Alert sound**: `wood-done.mp3` rises (G3, D4), `wood-blocked.mp3` knocks twice and falls
   (D4, D4, A3); no echo, about half a second. `lerdr-bar` writes the choice (`sounds.js`) to
   `sounds` in `settings.json`, once at start and when it changes.
+- **Notes** slide in 10px over the strip, 16px from the side, newer ones on top, for 6
+  seconds, longer while pointed at.
+- **Plan limits** (`limits.js`): Claude's from its status line, Codex's and Antigravity's
+  (options, off) from their own commands. The strip shows an agent's windows with small
+  meters, without them when it is narrow; for Antigravity the group closest to a limit. A
+  click opens all of them 8px over the strip, a second one closes them. An ended window reads 0%, and the newest word on each window is
+  kept, since idle Claude sessions go on writing old ones.
 - **Changes count**: read when the folder changes, a turn or command ends, or the
   window comes to the front, and once a minute, at most every 5 seconds.
 - **Focus follows the pointer** into another pane after 100ms.
@@ -106,15 +115,16 @@ secondary text.
   `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-peek`, `lerdr-macos-toast`: the rest.
   `lerdr-icons` only holds pictures.
 - Copied into each mod that uses them: `model.js` (pure logic), `look.js` (marks and
-  buttons), `ask.js` (questions), `sheet.js` (popups), `git.js` (changed lines),
-  `groups.js` (groups of spaces).
+  buttons), `ask.js` (questions), `sheet.js` (popups), `menus.js` (a popup's button closes
+  it again), `git.js` (changed lines), `groups.js` (groups of spaces).
 - Shared state: `lerdr.view`, `lerdr.groups`, and Merdr's `merdr.inbox`, `merdr.recentAgents`,
   `merdr.closed`, `merdr.claude.sessions`, `merdr.sidebar.slide`, `merdr.pane.rects`,
   `merdr.notes.overlay`, `merdr.editor.last`. Files: `data/merdr/`.
 - Programs: `git` (branches; `--no-optional-locks` for changed lines), `hc` (`read`,
   `keys`, `send`, `get`, `machine`), `sh` (finds editors, sessions under `~/.claude` and
   mods' `mod.json`), `open`, `osascript`, and `~/Applications/Herdr Notify.app` if you
-  have it. Only the updater uses the network: `curl`, to this repo on GitHub.
+  have it. Only the updater uses the network itself: `curl`, to this repo on GitHub.
+  `codex app-server` and `agy usage --json` run only with their option on.
 - Updates: `lerdr-bar` runs `update.sh` once a day (`update.js` says when; option `updates`:
   `auto`, `tell`, `off`; command `update`). It compares `VERSION` with the one `install.sh`
   wrote into `layouts/.lerdr-owned-lerdr`, checks that file's checksums for edits by the
@@ -127,7 +137,9 @@ secondary text.
 - Herdr handles Esc itself. To close something inside a popup first, take the
   `overlay.close` action on the popup's root while it is open.
 - Herdr draws a popup's frame at once, so a popup that moves in needs `"frame": "none"` in
-  its `mod.json` and draws its own. A notification's frame can't be dropped.
+  its `mod.json` and draws its own. A notification's frame can't be dropped, nor its
+  place changed: the copy Herdr opens hands the note to an `openOverlay` window with
+  `"frame": "none"` and closes itself.
 - Overlays stacked as popups close together, so the actions menu is drawn inside Go to.
 - `colors.background` has to end in `00`, or it hides the glass.
 - `window_blur` only blurs what is behind the window.

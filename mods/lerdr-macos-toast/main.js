@@ -36,8 +36,9 @@ export default class LerdrMacosToast extends Toast {
   init(initProps, cx) {
     super.init(initProps, cx);
     // Looking at Herdr, the corner note is enough.
-    if (checking() || window()?.active) return;
     const p = props() ?? {};
+    // Its own window (see toast.js) is the same note again.
+    if (checking() || window()?.active || p.slot !== undefined) return;
     const note = {
       title: p.title || "Herdr",
       body: p.body ?? "",

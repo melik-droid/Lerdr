@@ -217,6 +217,18 @@
       "label": "Claude's limits",
       "description": "Claude Code's five-hour and weekly use, under the terminals.",
       "default": true
+    },
+    "codex_limits": {
+      "kind": "switch",
+      "label": "Codex's limits",
+      "description": "The same for Codex. Asks the codex command every ten minutes and when an agent finishes.",
+      "default": false
+    },
+    "antigravity_limits": {
+      "kind": "switch",
+      "label": "Antigravity's limits",
+      "description": "The same for Antigravity. Asks the agy command every ten minutes and when an agent finishes.",
+      "default": false
     }
   },
   "titlebar": "none",

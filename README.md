@@ -20,9 +20,9 @@ each is doing:
 | filled, with a check | it finished, and you haven't looked yet (its name is bold too) |
 | empty ring | idle |
 
-**Answer without going there.** A waiting agent shows its question right under its row.
-Click a choice, or type a reply. Lerdr reads the agent's screen again first and sends
-nothing if the question has changed.
+**Answer without going there.** A waiting agent shows its question right under its row,
+with the command it wants to run. Click a choice, or type a reply. Lerdr reads the agent's
+screen again first and sends nothing if the question or the command has changed.
 
 **Go anywhere with `⌘P`.** Type a workspace's or a space's name and press Enter to go
 there; accents don't matter. Below are agents by state, every other tab, and commands with
@@ -57,8 +57,8 @@ switcher still reach all of them.
 
 - `Changes +22 −3` in the top row: what the folder in front has changed since its last
   commit, new files included.
-- Claude's five-hour and weekly limits under the terminals
-  ([needs one line of setup](#claudes-limits)).
+- Claude's five-hour and weekly limits under the terminals, and Codex's and Antigravity's
+  if you like ([how](#plan-limits)).
 - Switch agents with `ctrl-tab`, most recent first.
 - Reopen a closed tab. A Claude Code tab comes back in its own conversation.
 - Browse and resume this space's past Claude Code sessions.
@@ -150,9 +150,9 @@ This asks for a blinking bar. Herdr 0.1.21 draws it steady; blinking is
 when it uses the terminal's own cursor (`CLAUDE_CODE_NATIVE_CURSOR=1` if it draws a
 block instead).
 
-### Claude's limits
+### Plan limits
 
-Claude Code tells its status line how much of your plan is used. Pass that on to
+**Claude** needs one line of setup. Claude Code tells its status line how much of your plan is used. Pass that on to
 Lerdr's small script, after your status line command reads its input:
 
 ```sh
@@ -160,17 +160,25 @@ input=$(cat)
 printf '%s' "$input" | sh ~/.config/herdr-app/mods/lerdr-status/claude-usage.sh
 ```
 
-The numbers turn yellow at 70% and red at 90%. Click them for reset times.
+**Codex** and **Antigravity** have a switch each in **Settings › Look**, both off at first.
+They need no setup beyond being signed in. While one is on, Lerdr runs `codex app-server`
+or `agy usage` for a few seconds, every ten minutes and when an agent of that kind
+finishes. Neither uses up any of your plan.
+
+The numbers turn yellow at 70% and red at 90%. Click them for reset times. A window that
+has ended shows 0% until you use that agent again.
 
 ## What it runs
 
-Lerdr makes no network requests of its own. On your computer, its mods run:
+Lerdr's only network request of its own is the daily look for a new version, with `curl`,
+to this repo on GitHub. On your computer, its mods run:
 
 - `git`, for branches and changed lines. It never writes to your repos.
 - `hc`, Herdr's own tool, to read what a waiting agent asks, send your answer and list
   your machines.
 - `sh`, `open` and `osascript`, to find and open editors, find Claude Code sessions
   under `~/.claude` and post macOS notifications.
+- `codex` and `agy`, only if you turn their limits on. They ask their own servers.
 
 On a remote space, `git` runs on that machine. [RECIPE.md](RECIPE.md) has the details,
 and enough to rebuild the layout from scratch.

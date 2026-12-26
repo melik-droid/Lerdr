@@ -108,18 +108,24 @@ export function inboxRemove(list, ...ids) {
   return (Array.isArray(list) ? list : []).filter((e) => !ids.includes(e.id));
 }
 
-// What a waiting agent asks, read from its screen (`hc read`): the question, a
-// line or two above it, and its numbered choices (Claude Code's and Codex's
+// What a waiting agent asks, read from its screen (`hc read`): the question, what
+// stands above it (the command it wants to run), and its numbered choices (Claude Code's and Codex's
 // prompts: "❯ 1. Yes"). The choices count only when they are the last thing on
 // screen; numbers further up are ordinary text. Without choices the question is
 // the last line above the agent's input box.
+// `about` is everything the question is about, to tell two questions with the same
+// words apart: the whole prompt, from the line drawn across the screen above it, or
+// all there is when no line shows where it starts. The agent's own text is indented,
+// so a line of dashes in a command doesn't count.
 const BOX = /^[\s─━═│┃╭╮╰╯┌┐└┘├┤┬┴┼_=·•-]*$/;
 const OPTION = /^\s*(?:[❯›>▶]\s*)?(\d{1,2})[.)]\s+(.+?)\s*$/;
+const RULE = /^[╭┌]?[─━]{20,}/;
+const SHOWN = 6; // lines of a prompt shown above its question
 const PROMPT = /^\s*[❯›>](?:\s|$)/;
 const HINT = /for shortcuts|to navigate|to select|Esc to|esc to|⏵⏵|auto mode/;
 export function askOf(text) {
-  const lines = String(text ?? "").split("\n")
-    .map((l) => l.replace(/^\s*[│┃]\s?/, "").replace(/\s*[│┃]\s*$/, "").trimEnd());
+  const raw = String(text ?? "").split("\n");
+  const lines = raw.map((l) => l.replace(/^\s*[│┃]\s?/, "").replace(/\s*[│┃]\s*$/, "").trimEnd());
   const meaningful = (l) => l.trim() !== "" && !BOX.test(l);
   const line = (l) => l.trim().replace(/^[⏺●☐✻]\s*/, "");
   let end = -1;
@@ -144,25 +150,15 @@ export function askOf(text) {
   if (start < 0) {
     for (let i = lines.length - 1; i >= 0; i--) if (PROMPT.test(lines[i])) { top = i; break; }
   }
-  const above = lines.slice(0, top).filter((l) => meaningful(l) && !HINT.test(l)).map(line);
-  return { question: above.at(-1) ?? "", context: above.slice(-3, -1), options };
-}
-
-// Claude Code's plan limits, as its status line last saw them ({ at, rate_limits },
-// written by tools/claude-usage.sh): the five-hour and weekly windows still open.
-// `elapsed`: how much of the window has gone by (0..1), to set the use against.
-const HOUR = 3_600_000;
-const WINDOWS = [["five_hour", "5h", "5-hour window", 5 * HOUR], ["seven_day", "7d", "Weekly", 168 * HOUR]];
-export function quotaOf(data, now) {
-  const limits = data && typeof data.rate_limits === "object" ? data.rate_limits : null;
-  if (!limits) return [];
-  return WINDOWS.flatMap(([key, label, name, span]) => {
-    const w = limits[key];
-    const pct = Number(w?.used_percentage), resets = Number(w?.resets_at) * 1000;
-    if (!Number.isFinite(pct) || !Number.isFinite(resets) || resets <= now) return [];
-    const elapsed = Math.min(1, Math.max(0, 1 - (resets - now) / span));
-    return [{ label, name, pct: Math.round(pct), resets, elapsed }];
-  });
+  const says = (l) => meaningful(l) && !HINT.test(l);
+  let asked = top - 1;
+  while (asked >= 0 && !says(lines[asked])) asked--;
+  let from = asked;
+  while (from >= 0 && !RULE.test(raw[from])) from--;
+  const above = lines.slice(from + 1, Math.max(asked, 0)).filter(says).map(line);
+  const context = from < 0 ? above.slice(-2)
+    : above.length > SHOWN ? [...above.slice(0, SHOWN - 1), `… ${above.length - SHOWN + 1} more lines`] : above;
+  return { question: asked >= 0 ? line(lines[asked]) : "", context, options, about: lines.slice(from + 1, top).join("\n") };
 }
 
 // The buttons installed mods declare in their mod.json (the convention of the

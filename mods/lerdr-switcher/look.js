@@ -110,10 +110,12 @@ export function statusMark(t, status, id, size = 14) {
 
 export const stop = (_e, cx) => cx.stop_propagation();
 
+// `action` null: the caller says what a press does (opens() in menus.js).
 export function iconButton(t, id, name, action, size = 28) {
-  return div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(7)
+  const el = div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(7)
     .text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.point).text_color(t.foreground))
-    .on_mouse_down("left", stop).on_click(action).child(svg(icon(name)).size(size > 24 ? 15 : 13));
+    .child(svg(icon(name)).size(size > 24 ? 15 : 13));
+  return action ? el.on_mouse_down("left", stop).on_click(action) : el;
 }
 
 // The 2px above the text put its capitals in the middle: a line's own box sits high.

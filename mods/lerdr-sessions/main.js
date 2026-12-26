@@ -7,6 +7,7 @@
 
 import { View, image } from "gpui-kit";
 import { InputState, ScrollHandle } from "gpui-base";
+import { menuClosed } from "./menus.js";
 import { sheet, searchLine, chip, tag, row, note, empty, keysLine, list as list_, ROW, ROW2 } from "./sheet.js";
 import { exec, focused, spaces, panes, home, props, closeOverlay, theme, checking, nextCommand, run, shared } from "herdr";
 import { shortFolder, claudeProject, sessionRows, ago } from "./model.js";
@@ -63,7 +64,9 @@ export default class LerdrSessions extends View {
     });
   }
 
+  // Herdr calls it too, when a press beside it closes it.
   close() {
+    menuClosed("lerdr-sessions");
     closeOverlay(props()?.overlay);
   }
 

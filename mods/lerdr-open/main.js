@@ -6,6 +6,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
+import { menuClosed } from "./menus.js";
 import { sheet, titleLine, row, key, note, empty, keysLine, list as list_, ROW } from "./sheet.js";
 import { exec, focused, spaces, panes, home, appHome, props, closeOverlay, theme, checking, nextCommand, setShared } from "herdr";
 import { shortFolder, editorOrder } from "./model.js";
@@ -108,7 +109,9 @@ export default class LerdrOpen extends View {
     try { return JSON.parse(localStorage.getItem(RECENT) ?? "[]"); } catch { return []; }
   }
 
+  // Herdr calls it too, when a press beside it closes it.
   close() {
+    menuClosed("lerdr-open");
     closeOverlay(props()?.overlay);
   }
 

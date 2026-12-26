@@ -12,6 +12,7 @@ import { agentLabel, stackTop, paneTitle, shortFolder, gotoRows, commandRows, fi
 import { Asks, programIcon } from "./ask.js";
 import { look, icon, statusMark, spaceMark, diffMark, keyCap, duration, markColor, goGroup, GROUPS, peekAt } from "./look.js";
 import { groupOf } from "./groups.js";
+import { menuClosed } from "./menus.js";
 import { sheet, searchLine, empty, rule, shortcut } from "./sheet.js";
 import { readDiff } from "./git.js";
 
@@ -89,7 +90,9 @@ export default class Goto extends View {
     });
   }
 
+  // Herdr calls it too, when a press beside it closes it.
   close() {
+    menuClosed(this.inbox ? "lerdr-inbox" : "lerdr-goto");
     closeOverlay(props()?.overlay);
   }
 
@@ -399,7 +402,6 @@ export default class Goto extends View {
           .child([a.program?.name, a.since ? (waits ? `waiting ${duration(Date.now() - a.since)}` : `${a.status} ${duration(Date.now() - a.since)}`) : null].filter(Boolean).join(" · ")) : null],
       ]))
       .when(Boolean(ask), (el) => el
-        .when(ask.context.length > 0, (x) => x.child(div().w_full().whitespace_normal().text_color(t.muted).child(ask.context.join(" "))))
         .child(this.asks.body(t, a, { roomy: true })))
       .when(!ask && lines.length > 0, (el) => el.child(this.tail(t, lines)));
   }

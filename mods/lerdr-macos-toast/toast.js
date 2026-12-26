@@ -4,15 +4,23 @@
 // the person, says what it asks, read off its screen. Beside the title: the key
 // that goes there, or the workspace it is in when that is not the shown one. Click to run its action
 // (an agent: go to it); the x only dismisses it.
+//
+// Herdr puts a note in the very corner, over the strip along the bottom, in a
+// frame of its own. So the copy it opens hands the note to a window of ours, over
+// the strip, and goes; where that can't be done, it draws the note itself.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, checking, spaces, shared, setShared, agents, hc, layoutOptions } from "herdr";
+import { props, closeOverlay, openOverlay, run, theme, checking, spaces, shared, setShared, agents, hc, layout, layoutOptions, settings } from "herdr";
 import { inboxAdd, agentName, askOf, noteWhere } from "./model.js";
 import { programIcon } from "./ask.js";
 import { alpha, picked, pointed, numberKey } from "./sheet.js";
-import { GROUPS, look, keyCap, markColor, spaceKey } from "./look.js";
+import { GROUPS, look, keyCap, markColor, spaceKey, find, stop } from "./look.js";
 import { groupOf } from "./groups.js";
+import { CARD, SIDE, freeSlot, noteSpot } from "./spot.js";
+
+const UP = "lerdr.notes.up"; // the places taken: [{ slot, until }]
+const STAYS = 6000; // as Herdr's own
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 
@@ -41,9 +49,55 @@ export default class LerdrToast extends View {
     if (checking()) return;
     const p = props() ?? {};
     const agent = agentOf(p);
+    if (p.slot !== undefined) return this.settle(p, agent, cx);
     const note = { title: p.title || "Herdr", body: p.body ?? "", level: p.level, action: p.action, who: agent ? agentName(agent) : null, space: agent?.space };
     setShared("merdr.inbox", inboxAdd(shared("merdr.inbox"), note, Date.now()));
-    // A waiting agent: what it asks, once its prompt is drawn.
+    if (!this.handOver(p)) this.ask(agent, cx);
+  }
+
+  // Opens the note again as a window over the strip; false when that can't be done.
+  handOver(p) {
+    try {
+      const strip = find(layout(), "status"), now = Date.now(), up = (shared(UP) ?? []).filter((n) => n.until > now);
+      const slot = freeSlot(up, now), at = noteSpot(globalThis.window.viewport_size(), slot, strip && !strip.hidden ? strip.size?.px ?? 0 : 0, settings()?.zoom || 1);
+      if (!at) return false;
+      const { overlay, ...rest } = p;
+      openOverlay({ mod: "lerdr-macos-toast", kind: "window", frame: "none", width: CARD.width + SIDE, height: CARD.height, at, props: { ...rest, slot } });
+      setShared(UP, [...up, { slot, until: now + this.stays(p) + 2000 }]);
+      closeOverlay(overlay);
+      return true;
+    } catch (e) {
+      console.log(`lerdr note: ${e}`);
+      return false;
+    }
+  }
+
+  stays(p) { return Number.isFinite(p.timeout) ? p.timeout : STAYS; }
+
+  // In its window: slides in, and goes after a while, not while pointed at.
+  settle(p, agent, cx) {
+    this.ask(agent, cx);
+    cx.timer.after(16, (cx) => { this.here = true; cx.notify(); });
+    let left = this.stays(p);
+    cx.timer.every(250, () => {
+      if (this.over) return this.hold(p.slot, left + 2000);
+      left -= 250;
+      if (left <= 0) this.dismiss(p);
+    });
+  }
+
+  hold(slot, ms) {
+    const rest = (shared(UP) ?? []).filter((n) => n.slot !== slot);
+    setShared(UP, ms ? [...rest, { slot, until: Date.now() + ms }] : rest);
+  }
+
+  dismiss(p) {
+    if (p.slot !== undefined) this.hold(p.slot, 0);
+    closeOverlay(p.overlay);
+  }
+
+  // A waiting agent: what it asks, once its prompt is drawn.
+  ask(agent, cx) {
     if (agent?.status === "blocked" && cx && layoutOptions().toast_question !== false) {
       cx.timer.after(300, async (cx) => {
         const r = await hc(["read", agent.address, "--json"]).catch(() => null);
@@ -73,8 +127,9 @@ export default class LerdrToast extends View {
         .child(div().size(32).rounded(9).bg(pointed(t)).border(1).border_color(t.border).flex().items_center().justify_center()
           .child((agent && programIcon(agent.program, 16, t.foreground)) ?? div().size(9).rounded(5).bg(color)))
         .when(Boolean(agent), (el) => el.child(div().absolute().right(-2).bottom(-2).size(11).rounded(6).bg(color).border(2).border_color(t.popover)));
-    return h_flex()
+    const card = h_flex()
       .id("toast")
+      .when(p.slot !== undefined, (el) => el.on_mouse_down("left", stop)) // a press would drag the window
       .when(p.fitHeight, (el) => el.w_full().min_h(76).flex_none().py(14))
       .when(!p.fitHeight, (el) => el.size_full())
       .pl(14)
@@ -89,7 +144,7 @@ export default class LerdrToast extends View {
       .on_hover((on, cx) => { this.over = on; cx.notify(); })
       .on_click(() => {
         if (p.action?.name) run(p.action.name, p.action.args ?? {});
-        closeOverlay(p.overlay);
+        this.dismiss(p);
       })
       .child(badge)
       .child(
@@ -114,7 +169,12 @@ export default class LerdrToast extends View {
       .child(div().id("toast-close").size(24).flex_none().flex().items_center().justify_center().rounded(6)
         .text_size(15).text_color(t.dim).hover((s) => s.bg(picked(t)).text_color(t.foreground))
         .tooltip("Dismiss")
-        .on_click((_e, cx) => { cx.stop_propagation(); closeOverlay(p.overlay); })
+        .on_click((_e, cx) => { cx.stop_propagation(); this.dismiss(p); })
         .child("×"));
+    if (p.slot === undefined) return card;
+    return div().size_full().relative().child(div().id("toast-slide").absolute().top(0).w(CARD.width).h(CARD.height)
+      .left(this.here ? 0 : SIDE).opacity(this.here ? 1 : 0)
+      .transition("left", { duration: 200, easing: "ease-out" }).transition("opacity", { duration: 160, easing: "ease-out" })
+      .child(card.shadow_lg()));
   }
 }

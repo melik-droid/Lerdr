@@ -10,6 +10,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, notify, window } from "herdr";
 import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
+import { opens, under } from "./menus.js";
 import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
 import { stepGroup, nthSpace } from "./groups.js";
 import { readDiff } from "./git.js";
@@ -457,22 +458,22 @@ export default class Bar extends View {
     const last = shared("merdr.editor.last"), notes = Boolean(shared("merdr.notes.overlay"));
     return h_flex().size_full().min_w(0).pl(lead).pr(12).gap(2).items_center().text_size(13).text_color(t.foreground)
       .when(alone, (el) => el.child(iconButton(t, "sidebar-show", "sidebar", () => run("lerdr-bar.sidebar")).tooltip("Show sidebar"))
-        .when(Boolean(space), (x) => x.child(h_flex().id("space-chip").h(TAB).px(8).mr(4).gap(6).flex_none().items_center().rounded(7).cursor_pointer()
-          .hover((s) => s.bg(t.point)).on_mouse_down("left", stop).on_click(() => run("mod.open", { name: "lerdr-goto" }))
+        .when(Boolean(space), (x) => x.child(opens(h_flex().id("space-chip").h(TAB).px(8).mr(4).gap(6).flex_none().items_center().rounded(7).cursor_pointer()
+          .hover((s) => s.bg(t.point)), "lerdr-goto", () => run("mod.open", { name: "lerdr-goto" }))
           .child(spaceMark(t, space)).child(div().max_w(160).truncate().font_semibold().child(spaceLabel(space.name))))))
       .child(this.tabs(t, space, cx))
-      .child(iconButton(t, "tab-new", "plus", () => openOverlay({ mod: "lerdr-new", kind: "popup", width: 260, height: 520 })).tooltip("New tab"))
+      .child(opens(iconButton(t, "tab-new", "plus", null), "lerdr-new", (button) => openOverlay({ mod: "lerdr-new", kind: "popup", at: under(button), width: 260, height: 520 })).tooltip("New tab"))
       .child(div().flex_1().min_w(24))
       .when(enabled.includes("changes"), (el) => el.child(this.panelButton(t, "changes", "Changes", diffMark(t, this.diff))))
       .when(enabled.includes("files"), (el) => el.child(this.panelButton(t, "files", "Files")))
       .when(opts.mod_buttons !== false, (el) => el.children(this.buttons.map((b) => this.modButton(t, b, space))))
-      .when(opts.editor_button !== false, (el) => el.child(iconButton(t, "open-editor", "code", () => run("mod.open", { name: "lerdr-open" }))
+      .when(opts.editor_button !== false, (el) => el.child(opens(iconButton(t, "open-editor", "code", null), "lerdr-open", () => run("mod.open", { name: "lerdr-open" }))
         .tooltip(last?.name ? `Open in ${last.name}… (cmd-shift-o)` : "Open folder in an editor (cmd-shift-o)")))
-      .when(opts.sessions_button !== false, (el) => el.child(iconButton(t, "claude-sessions", "history", () => run("mod.open", { name: "lerdr-sessions" }))
+      .when(opts.sessions_button !== false, (el) => el.child(opens(iconButton(t, "claude-sessions", "history", null), "lerdr-sessions", () => run("mod.open", { name: "lerdr-sessions" }))
         .tooltip("Claude sessions (cmd-shift-h)")))
       .when(opts.notes_button !== false, (el) => el.child(iconButton(t, "notes", "notes", () => run("lerdr-status.notes"))
         .when(notes, (x) => x.bg(t.pick).text_color(t.foreground)).tooltip(notes ? "Hide notes (cmd-shift-n)" : "Notes (cmd-shift-n)")))
-      .when(alone, (el) => el.child(iconButton(t, "inbox", "inbox", () => run("mod.open", { name: "lerdr-inbox" })).relative().tooltip("Inbox")
+      .when(alone, (el) => el.child(opens(iconButton(t, "inbox", "inbox", null), "lerdr-inbox", () => run("mod.open", { name: "lerdr-inbox" })).relative().tooltip("Inbox")
         .when(count > 0, (x) => x.child(div().absolute().top(1).right(0).min_w(14).h(14).px(3).rounded_full().bg(urgent ? t.blocked : t.muted).text_color(t.surface)
           .text_size(9.5).font_bold().flex().items_center().justify_center().child(count > 9 ? "9+" : String(count))))))
       .child(iconButton(t, "settings", "settings", () => run("app.settings")).relative().tooltip("Settings")

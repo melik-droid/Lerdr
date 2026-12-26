@@ -5,6 +5,7 @@
 
 import { View, svg, image } from "gpui-kit";
 import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
+import { menuClosed } from "./menus.js";
 import { sheet, row, rule, section, key, note, keyLabel, empty } from "./sheet.js";
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
@@ -16,6 +17,8 @@ function shortcut(name) {
 }
 
 export default class LerdrNew extends View {
+  async close() { menuClosed("lerdr-new"); }
+
   init(_props, cx) {
     const machine = spaces().find((s) => s.active)?.machine;
     const where = machine ?? "";
