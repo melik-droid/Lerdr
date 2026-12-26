@@ -109,18 +109,29 @@ top row, as a side panel or a tab:
 { "button": { "label": "Board", "opens": "panel", "order": 1 } }
 ```
 
-**A thin cursor.** Herdr draws the cursor your shell asks for, and a block when it asks
-for none. For a bar, in zsh, add this to `~/.zshrc`:
+**A thin, blinking cursor.** Herdr draws the cursor your shell asks for, and a block when
+it asks for none. For a bar, in zsh, add this to `~/.zshrc`:
 
 ```sh
 if [[ -n $HC_TERMINAL_ID ]]; then
   autoload -Uz add-zsh-hook
-  _bar_cursor() { printf '\e[6 q' }
+  zmodload zsh/zselect
+  _bar_cursor() { printf '\e[5 q' }
   add-zsh-hook precmd _bar_cursor
+  # Herdr 0.1.21 doesn't blink the cursor itself, so blink it while the prompt waits.
+  TMOUT=1
+  TRAPALRM() {
+    printf '\e[?25l' > $TTY
+    zselect -t 50 -r 0
+    printf '\e[?25h' > $TTY
+    return 0
+  }
 fi
 ```
 
-Herdr 0.1.21 doesn't blink the cursor, whichever style is asked for.
+Claude Code keeps the bar when it uses the terminal's own cursor
+(`CLAUDE_CODE_NATIVE_CURSOR=1` if it draws a block instead), but it doesn't blink there
+until Herdr adds that ([herdr-app#1121](https://github.com/herdrdev/herdr-app/issues/1121)).
 
 ### Claude's limits
 
