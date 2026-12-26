@@ -32,11 +32,13 @@ lines or spaces. With the search empty, `1` to `9` answer and
 peek, as Esc is the agent's. `⌘K` lists the rest: pin, open in an editor, show
 changes, copy the branch, close the tab.
 
-![Go to in dark mode, with an agent's question and its three choices](images/goto.png)
+![Go to in dark mode after typing w: the Work workspace first, then the space web, then agents](images/goto.png)
 
 **Clear your inbox with `⌘J`.** What needs you, what finished, and earlier
 notifications: one row per agent, sorted by workspace and space. Click a workspace
 or a space at the top, or press `⇥`, to see only that one. Answer one and the next is already picked.
+
+![The inbox in light mode: what waits, what finished and earlier notes under the workspaces Work and Home](images/inbox.png)
 
 **Two sidebars.** The Display button beside *Spaces* switches between **Nested** (agents
 under their space) and **Separate** (spaces above, agents below, by priority or by
