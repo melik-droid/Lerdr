@@ -1,0 +1,349 @@
+{
+  "preview": "mods/lerdr-icons/preview.svg",
+  "title": "Lerdr",
+  "id": "root",
+  "type": "row",
+  "options": {
+    "sidebar_button": {
+      "kind": "choice",
+      "label": "Sidebar button",
+      "description": "What the sidebar button and cmd-b do.",
+      "default": "hide",
+      "choices": [
+        {
+          "value": "hide",
+          "label": "Slide away"
+        },
+        {
+          "value": "rail",
+          "label": "Fold to rail"
+        }
+      ]
+    },
+    "space_marks": {
+      "kind": "choice",
+      "label": "Space marks",
+      "description": "How spaces are marked in the sidebar.",
+      "default": "color",
+      "choices": [
+        {
+          "value": "color",
+          "label": "Color"
+        },
+        {
+          "value": "letter",
+          "label": "Letter"
+        }
+      ]
+    },
+    "focus_follows_mouse": {
+      "kind": "switch",
+      "label": "Focus follows mouse",
+      "description": "Moving the pointer into a pane gives it the keyboard.",
+      "default": true
+    },
+    "glass": {
+      "kind": "choice",
+      "label": "Frosted glass",
+      "description": "How much of what is behind the window shows through the sidebar. Levels other than Regular need lerdr's own themes.",
+      "default": "regular",
+      "choices": [
+        {
+          "value": "clear",
+          "label": "Clear"
+        },
+        {
+          "value": "light",
+          "label": "Light"
+        },
+        {
+          "value": "regular",
+          "label": "Regular"
+        },
+        {
+          "value": "dense",
+          "label": "Dense"
+        },
+        {
+          "value": "solid",
+          "label": "Solid"
+        }
+      ],
+      "set": {
+        "clear": {
+          "sidebar": {
+            "background": "frost_clear"
+          }
+        },
+        "light": {
+          "sidebar": {
+            "background": "frost_light"
+          }
+        },
+        "dense": {
+          "sidebar": {
+            "background": "frost_dense"
+          }
+        },
+        "solid": {
+          "sidebar": {
+            "background": "frost_solid"
+          }
+        }
+      }
+    },
+    "editor_button": {
+      "kind": "switch",
+      "label": "Editor button",
+      "description": "A button in the top row that opens the focused pane's folder in an editor (cmd-shift-o).",
+      "default": true
+    },
+    "sessions_button": {
+      "kind": "switch",
+      "label": "Sessions button",
+      "description": "A button in the top row that lists this space's past Claude sessions (cmd-shift-h).",
+      "default": true
+    },
+    "notes_button": {
+      "kind": "switch",
+      "label": "Notes button",
+      "description": "A button in the top row that shows or hides the notes window (cmd-shift-n).",
+      "default": true
+    },
+    "mod_buttons": {
+      "kind": "switch",
+      "label": "Buttons for other mods",
+      "description": "A button in the top row for each installed mod that declares one.",
+      "default": true
+    },
+    "bell_counts": {
+      "kind": "choice",
+      "label": "Inbox count",
+      "description": "What the number beside Inbox counts.",
+      "default": "all",
+      "choices": [
+        {
+          "value": "all",
+          "label": "Needs you and finished"
+        },
+        {
+          "value": "needs",
+          "label": "Only needs you"
+        }
+      ]
+    },
+    "dock_badge": {
+      "kind": "choice",
+      "label": "Dock badge",
+      "description": "The number on Herdr's Dock icon.",
+      "default": "bell",
+      "choices": [
+        {
+          "value": "bell",
+          "label": "Same as Inbox"
+        },
+        {
+          "value": "needs",
+          "label": "Only needs you"
+        },
+        {
+          "value": "off",
+          "label": "Off"
+        }
+      ]
+    },
+    "toast_question": {
+      "kind": "switch",
+      "label": "Question in notifications",
+      "description": "A note about a waiting agent says what it asks.",
+      "default": true
+    },
+    "answer_cards": {
+      "kind": "switch",
+      "label": "Questions in the sidebar",
+      "description": "An agent that needs you shows its question under its row. The Inbox always has it.",
+      "default": true
+    },
+    "pane_where": {
+      "kind": "switch",
+      "label": "Folder and branch in pane headers",
+      "description": "Each pane header says where it works.",
+      "default": true
+    },
+    "claude_limits": {
+      "kind": "switch",
+      "label": "Claude's limits",
+      "description": "Claude Code's five-hour and weekly use, under the terminals.",
+      "default": true
+    }
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    18,
+    17
+  ],
+  "window_blur": true,
+  "terminal_padding": [
+    16,
+    10
+  ],
+  "font": "Menlo",
+  "ui_font": ".SystemUIFont",
+  "theme": {
+    "light": "lerdr-light",
+    "dark": "lerdr-dark"
+  },
+  "terminal_opacity": 0,
+  "toast": "lerdr-macos-toast",
+  "terminal_menu": "lerdr-menu",
+  "resizable": false,
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "size": {
+        "px": 256
+      },
+      "min": 0,
+      "max": 480,
+      "resizable": false,
+      "background": "canvas",
+      "children": [
+        {
+          "id": "sidebar-head",
+          "type": "block",
+          "size": {
+            "px": 48
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "lerdr-sidebar",
+            "props": {
+              "head": true
+            }
+          }
+        },
+        {
+          "id": "sidebar-list",
+          "type": "block",
+          "content": {
+            "mod": "lerdr-sidebar"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "resizable": false,
+      "divider": {
+        "width": 1,
+        "color": "border"
+      },
+      "background": "surface",
+      "children": [
+        {
+          "id": "bar",
+          "type": "block",
+          "size": {
+            "px": 48
+          },
+          "window_drag": true,
+          "background": "surface",
+          "content": {
+            "mod": "lerdr-bar"
+          }
+        },
+        {
+          "id": "work-body",
+          "type": "row",
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent"
+          },
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "background": "border",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 1,
+                  "radius": 0,
+                  "background": "surface",
+                  "lone": true,
+                  "header": {
+                    "content": {
+                      "mod": "lerdr-pane-header"
+                    },
+                    "height": 34,
+                    "position": "top",
+                    "reveal": "always"
+                  },
+                  "veil": 0.4
+                }
+              }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "hidden": true,
+              "size": {
+                "px": 368
+              },
+              "min": 0,
+              "max": 900,
+              "background": "surface",
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "active": "files",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "files",
+                        "props": {
+                          "bare": true
+                        }
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "changes",
+                        "props": {
+                          "bare": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "status",
+          "type": "block",
+          "size": {
+            "px": 30
+          },
+          "background": "surface",
+          "content": {
+            "mod": "lerdr-status"
+          }
+        }
+      ]
+    }
+  ]
+}

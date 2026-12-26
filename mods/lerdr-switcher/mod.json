@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Switch agent",
+  "focusable": true,
+  "overlay": { "kind": "popup", "at": "top", "offset": 120, "width": 460, "height": 0.8 },
+  "palette": [
+    { "title": "Switch agent…", "command": "mod.open", "args": { "name": "lerdr-switcher" }, "words": "agents recent jump ctrl-tab" }
+  ]
+}

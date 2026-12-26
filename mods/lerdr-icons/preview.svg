@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- lerdr: a glass sidebar with each space's agents under it, one question open;
+       tabs, two terminals split by a hairline, and the strip with Claude's limits. -->
+  <rect x="0" y="0" width="320" height="200" rx="0" fill="#ffffff"/>
+  <rect x="0" y="0" width="76" height="200" rx="0" fill="#e9ebef"/>
+  <circle cx="9" cy="9" r="2.200" fill="#ff5f57"/>
+  <circle cx="16" cy="9" r="2.200" fill="#febc2e"/>
+  <circle cx="23" cy="9" r="2.200" fill="#28c840"/>
+  <rect x="8" y="22" width="26" height="3" rx="1.5" fill="#8b8e96"/>
+  <rect x="8" y="31" width="20" height="3" rx="1.5" fill="#8b8e96"/>
+  <circle cx="10" cy="46" r="2.200" fill="#22a99a"/>
+  <rect x="16" y="44.5" width="18" height="3" rx="1.5" fill="#1b1c1f"/>
+  <rect x="4" y="52" width="68" height="10" rx="2.5" fill="#d6d8dc"/>
+  <circle cx="10" cy="57" r="2.200" fill="#8a5a00"/>
+  <rect x="16" y="55.5" width="34" height="3" rx="1.5" fill="#56585f"/>
+  <circle cx="10" cy="68" r="2.200" fill="#25703f"/>
+  <rect x="16" y="66.5" width="28" height="3" rx="1.5" fill="#56585f"/>
+  <circle cx="10" cy="82" r="2.200" fill="#e3814f"/>
+  <rect x="16" y="80.5" width="14" height="3" rx="1.5" fill="#1b1c1f"/>
+  <circle cx="10" cy="93" r="2.200" fill="#b4401c"/>
+  <rect x="16" y="91.5" width="36" height="3" rx="1.5" fill="#56585f"/>
+  <rect x="16" y="102" width="44" height="2.5" rx="1.2" fill="#1b1c1f"/>
+  <rect x="16" y="108" width="5" height="5" rx="1.2" fill="#d6d8dc"/>
+  <rect x="24" y="109.2" width="26" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="16" y="115" width="5" height="5" rx="1.2" fill="#d6d8dc"/>
+  <rect x="24" y="116.2" width="18" height="2.5" rx="1.2" fill="#56585f"/>
+  <circle cx="10" cy="129" r="2.200" fill="#5b8def"/>
+  <rect x="16" y="127.5" width="20" height="3" rx="1.5" fill="#1b1c1f"/>
+  <circle cx="10" cy="140" r="2.200" fill="#8a5a00"/>
+  <rect x="16" y="138.5" width="30" height="3" rx="1.5" fill="#56585f"/>
+  <rect x="76" y="0" width="1" height="200" rx="0" fill="#e1e3e7"/>
+  <rect x="82" y="5" width="40" height="10" rx="2.5" fill="#ebecee"/>
+  <rect x="87" y="8.5" width="28" height="3" rx="1.5" fill="#1b1c1f"/>
+  <rect x="130" y="8.5" width="24" height="3" rx="1.5" fill="#8b8e96"/>
+  <rect x="258" y="8.5" width="18" height="3" rx="1.5" fill="#8b8e96"/>
+  <rect x="279" y="8.5" width="8" height="3" rx="1.5" fill="#25703f"/>
+  <rect x="289" y="8.5" width="6" height="3" rx="1.5" fill="#b4401c"/>
+  <rect x="302" y="8" width="4" height="4" rx="1" fill="#8b8e96"/>
+  <rect x="310" y="8" width="4" height="4" rx="1" fill="#8b8e96"/>
+  <rect x="77" y="20" width="243" height="1" rx="0" fill="#e1e3e7"/>
+  <rect x="198" y="21" width="1" height="166" rx="0" fill="#e1e3e7"/>
+  <rect x="77" y="187" width="243" height="1" rx="0" fill="#e1e3e7"/>
+  <rect x="84" y="27" width="34" height="3" rx="1.5" fill="#1b1c1f"/>
+  <rect x="205" y="27" width="30" height="3" rx="1.5" fill="#a9abb2"/>
+  <rect x="84" y="42" width="70" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="84" y="51" width="48" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="84" y="60" width="86" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="84" y="69" width="60" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="84" y="78" width="34" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="205" y="42" width="52" height="2.5" rx="1.2" fill="#c3c5cb"/>
+  <rect x="205" y="51" width="80" height="2.5" rx="1.2" fill="#c3c5cb"/>
+  <rect x="205" y="60" width="40" height="2.5" rx="1.2" fill="#c3c5cb"/>
+  <rect x="84" y="87" width="4" height="6" rx="0" fill="#2563d9"/>
+  <rect x="84" y="192" width="30" height="3" rx="1.5" fill="#a9abb2"/>
+  <rect x="246" y="192.5" width="22" height="2.5" rx="1.2" fill="#dcdee2"/>
+  <rect x="246" y="192.5" width="13" height="2.5" rx="1.2" fill="#56585f"/>
+  <rect x="280" y="192" width="32" height="3" rx="1.5" fill="#a9abb2"/>
+</svg>

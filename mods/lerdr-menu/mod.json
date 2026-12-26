@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Menu",
+  "focusable": true,
+  "overlay": { "kind": "popup", "width": 230, "height": 380 }
+}

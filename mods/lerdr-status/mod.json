@@ -1,0 +1,33 @@
+{
+  "place": "none",
+  "title": "Lerdr status",
+  "cloned_from": {
+    "name": "workspace-status",
+    "version": "0.1.18"
+  },
+  "overlay": {
+    "kind": "popup",
+    "width": 300,
+    "height": 384
+  },
+  "palette": [
+    {
+      "title": "Claude plan limits",
+      "command": "mod.open",
+      "args": {
+        "name": "lerdr-status"
+      },
+      "words": "usage quota rate limits"
+    },
+    {
+      "title": "Reopen closed tab",
+      "command": "lerdr-status.reopen",
+      "words": "undo close restore resume tab"
+    },
+    {
+      "title": "Notes",
+      "command": "lerdr-status.notes",
+      "words": "scratch notepad jot floating window"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Claude sessions",
+  "focusable": true,
+  "overlay": { "kind": "popup", "at": "top", "offset": 72, "width": 560, "height": 0.8 },
+  "palette": [
+    { "title": "Claude sessions…", "command": "mod.open", "args": { "name": "lerdr-sessions" }, "words": "resume history past conversations claude" }
+  ]
+}

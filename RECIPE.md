@@ -1,0 +1,112 @@
+# Lerdr
+
+A Herdr window that looks like a native Mac app: one frosted sidebar from top to
+bottom with every space and its agents, and one plain, solid surface for tabs and
+terminals. No islands, no borders around regions, only hairlines. Color marks an
+agent's state and nothing else.
+
+![Lerdr](preview.png)
+
+## What you see
+
+Left to right:
+
+- **Sidebar, 256px**, translucent over the window's blur (`canvas`: `#eef0f3cc` light,
+  `#202226d9` dark). At the top 48px with the macOS window buttons
+  (`traffic_lights: [18, 17]`) and a hide button on the right. Then **Go to** and
+  **Inbox** (28px rows, with their keys and the inbox's count), a **Spaces** heading
+  with a Display and a + button, and the list. Rows are inset 10px with 7px corners.
+  - Space row, 28px: 7px color dot (or a 14px lettered square), name, branch, ahead
+    and behind. Agent row, 28px: 14px state circle, name, time since its state changed.
+    Helper row, 26px, with tree lines. A question sits under its agent's row.
+- **Work column**, solid `surface` (`#ffffff` light, `#0d0d0e` dark), with 1px `border`
+  lines (`#e6e7ea` / `#232427`) between its parts:
+  - **Top row, 48px**: 28px tabs and +, then Changes with its line counts, Files, other
+    mods' buttons, editor, sessions, notes, Settings. With the sidebar hidden, it also
+    has the sidebar button, the space's name and the inbox.
+  - **Terminals**, split by a 1px line. Each pane has a 34px header: program icon,
+    title, folder and branch, state, and four buttons. Unfocused panes fade
+    (`veil` 0.4). There is no focus ring.
+  - **Side panel, 368px**, hidden at first: Herdr's own Files or Changes.
+  - **Strip, 30px**: machine, branch, background jobs, Claude's limits, commands key.
+
+Type: Menlo in terminals, the system font elsewhere, 13px in lists and 12px for
+secondary text.
+
+| | light | dark |
+|---|---|---|
+| text / muted / dim | `#1b1c1f` / `#56585f` / `#696c74` | `#e8e9ec` / `#a9abb2` / `#8b8e96` |
+| needs you / working / done | `#b4401c` / `#8a5a00` / `#25703f` | `#ff9166` / `#dba94c` / `#6fbf86` |
+| accent | `#2563d9` | `#6a9cff` |
+| selection / hover (over any ground) | black 8% / 5% | white 10% / 5% |
+
+## How it behaves
+
+- **States**: blocked is a filled circle with a mark, working a ring that turns every
+  1.4s, done a filled circle with a check, idle an empty ring. Resting states cross-fade
+  in 160ms. A done agent you haven't looked at has a bold name.
+- **Selection** springs to its row or tab (response 220ms, damping 0.9). Hover fades in
+  120ms. New rows open to their height in 220ms and slide in 16px.
+- **Questions**: read off the agent's screen (`hc read`). Clicking a choice reads the
+  screen again and presses the key only if the question is the same. The other choices
+  fade (130ms), then the block closes. Without numbered choices there is a reply box.
+- **Display menu**: Nested or Separate, sort (Separate only), idle agents, branch names.
+- **`cmd-b`** slides the sidebar out in 260ms. It keeps its full width and leaves under
+  the window's edge. With the option on Rail it stops at the window buttons' width. The
+  side panel slides in 220ms. A second press turns either round where it is.
+- **Go to** (`cmd-p`), 760px: a 320px list and a detail. Up, Down, Enter; `ctrl-d`
+  closes the tab; `cmd-k` opens the actions; Esc closes the actions first, then the
+  panel. With the search empty, `1` to `9` answer and `space` peeks. It opens without
+  animation.
+- **Inbox** (`cmd-j`): the same panel over Needs you, Finished and Earlier.
+- **Changes count**: read when the folder changes, a turn or command ends, or the
+  window comes to the front, and once a minute, at most every 5 seconds.
+- **Focus follows the pointer** into another pane after 100ms.
+
+## Built from
+
+- `layouts/lerdr.json`: root row (`titlebar: none`, `window_blur`, `terminal_opacity` 0)
+  of `sidebar` (`sidebar-head`, `sidebar-list`) and `work` (`bar`; `work-body` with
+  `main` and the hidden `panel`, whose `panel-body` stack holds the shipped `files` and
+  `changes`; `status`). `main` has background `border` and a pane gap of 1: that gap is
+  the split line.
+- `lerdr-sidebar`: props `{ head }`, none (the list), `{ display }` and `{ add }` (its
+  menus). Rows come from `spaceRows`, `pinnedRows` and `agentRows` in `model.js` as one
+  flat list. `refs.js` tracks git and machines, from Herdr's `spaces`.
+- `lerdr-bar`: tabs, buttons, both slides, the panel remembered per space, the Dock
+  badge and the agent order. Commands `sidebar` and `changes`.
+- `lerdr-goto` and `lerdr-inbox`: the inbox subclasses Go to (a copy, `goto.js`).
+- `lerdr-status`, `lerdr-pane-header`, `lerdr-menu`, `lerdr-new`, `lerdr-open`,
+  `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-macos-toast`: the rest.
+  `lerdr-icons` only holds pictures.
+- Copied into each mod that uses them: `model.js` (pure logic), `look.js` (marks and
+  buttons), `ask.js` (questions), `sheet.js` (popups), `git.js` (changed lines).
+- Shared state: `lerdr.view`, and Merdr's `merdr.inbox`, `merdr.recentAgents`,
+  `merdr.closed`, `merdr.claude.sessions`, `merdr.sidebar.slide`, `merdr.pane.rects`,
+  `merdr.notes.overlay`, `merdr.editor.last`. Files: `data/merdr/`.
+- Programs: `git` (branches; `--no-optional-locks` for changed lines), `hc` (`read`,
+  `keys`, `send`, `get`, `machine`), `sh` (finds editors, sessions under `~/.claude` and
+  mods' `mod.json`), `open`, `osascript`, and `~/Applications/Herdr Notify.app` if you
+  have it. Nothing of its own uses the network.
+
+## Watch out
+
+- Never keep a `cx`. An animation that kept a click's `cx` froze half way.
+- Herdr handles Esc itself. To close something inside a popup first, take the
+  `overlay.close` action on the popup's root while it is open.
+- Overlays stacked as popups close together, so the actions menu is drawn inside Go to.
+- `colors.background` has to end in `00`, or it hides the glass.
+- `window_blur` only blurs what is behind the window.
+- Sizes from `on_size_change` are screen px: divide by `settings().zoom`.
+- A layout can't set its own options from a mod, so the sidebar's view is shared state.
+- The split line is 1px, so it is a thin target for the mouse.
+
+## Done when
+
+- `herdr-app check` passes for every mod with a `main.js`, and `herdr-app status` shows
+  no errors.
+- Clicking Changes twice opens and closes the panel, again and again.
+- `cmd-b` hides the sidebar, and the top row then clears the window buttons.
+- A waiting agent's question shows in the sidebar, and `1` in Go to answers it.
+- `cmd-k` then Esc leaves Go to open.
+- Both appearances read well, with one pane and with a split.

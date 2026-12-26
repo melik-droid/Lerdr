@@ -1,0 +1,16 @@
+{
+  "layout:lerdr": {
+    "cmd-b": "lerdr-bar.sidebar",
+    "cmd-j": "mod.open:lerdr-inbox",
+    "cmd-p": "mod.open:lerdr-goto",
+    "cmd-shift-o": "mod.open:lerdr-open",
+    "ctrl-tab": "mod.open:lerdr-switcher",
+    "cmd-shift-t": "lerdr-status.reopen",
+    "cmd-shift-h": "mod.open:lerdr-sessions",
+    "cmd-shift-n": "lerdr-status.notes"
+  },
+  "mod:lerdr-switcher": {
+    "ctrl-tab": "lerdr-switcher.next",
+    "ctrl-shift-tab": "lerdr-switcher.prev"
+  }
+}

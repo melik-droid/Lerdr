@@ -1,0 +1,147 @@
+<h1 align="center">Lerdr</h1>
+
+<p align="center">
+A calm, Mac-native layout for <a href="https://herdr.dev">Herdr</a>.<br>
+One frosted sidebar with your agents in it, one plain surface for your terminals,<br>
+and color only where an agent needs you.
+</p>
+
+![Lerdr in light mode: the sidebar with an open question, a working agent and its changes](preview.png)
+
+## Highlights
+
+**See every agent at a glance.** Each space lists its agents, and one circle says how
+each is doing:
+
+| Circle | Means |
+|---|---|
+| filled, with a mark | it needs you |
+| turning ring | it is working |
+| filled, with a check | it finished, and you haven't looked yet (its name is bold too) |
+| empty ring | idle |
+
+**Answer without going there.** A waiting agent shows its question right under its row.
+Click a choice, or type a reply. Lerdr reads the agent's screen again first and sends
+nothing if the question has changed.
+
+**Go anywhere with `⌘P`.** Agents by state, then every other tab, with the picked one's
+question or last lines beside the list. With the search empty, `1` to `9` answer and
+`space` peeks at the terminal. `⌘K` lists the rest: pin, open in an editor, show
+changes, copy the branch, close the tab.
+
+![Go to in dark mode, with an agent's question and its three choices](images/goto.png)
+
+**Clear your inbox with `⌘J`.** What needs you, what finished, and earlier
+notifications. Answer one and the next is already picked.
+
+**Two sidebars.** The Display button beside *Spaces* switches between **Nested** (agents
+under their space) and **Separate** (spaces above, agents below, by priority or by
+space). It hides idle agents and branch names too.
+
+![The Separate view in dark mode, with the Changes panel open](images/separate.png)
+
+### And also
+
+- `Changes +22 −3` in the top row: what the folder in front has changed since its last
+  commit, new files included.
+- Claude's five-hour and weekly limits under the terminals
+  ([needs one line of setup](#claudes-limits)).
+- Switch agents with `ctrl-tab`, most recent first.
+- Reopen a closed tab. A Claude Code tab comes back in its own conversation.
+- Browse and resume this space's past Claude Code sessions.
+- Floating notes, a folder opener for your editors, macOS notifications, a Dock badge,
+  focus that follows the mouse.
+- Light and dark, following the system. Text keeps at least 4.5:1 contrast on the
+  theme's own grounds.
+
+## Install
+
+You need macOS and Herdr 0.1.19 or newer. Built and tried on 0.1.21.
+
+```sh
+git clone https://github.com/melik-droid/lerdr
+sh lerdr/install.sh
+```
+
+Or ask your agent in Herdr: *Add this Herdr layout: https://github.com/melik-droid/lerdr*
+
+The installer copies the layout, its mods and two themes into `~/.config/herdr-app`,
+adds the keys below, checks the mods and switches to Lerdr. It never overwrites a
+file it did not install. `keys.json` is backed up first, and a key you already use in
+Lerdr's section stays yours. `⌘⇧L` takes you back to your other layouts.
+
+| Option | Effect |
+|---|---|
+| `--no-switch` | install, but keep the layout that is showing |
+| `--no-check` | skip the version check and `herdr-app check` |
+| `--home DIR` | install into another Herdr home |
+
+**Update:** `git -C lerdr pull && sh lerdr/install.sh`. This replaces Lerdr's own
+files, with any edits you made to them.<br>
+**Uninstall:** `sh lerdr/uninstall.sh`. It removes only what the installer added.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| `⌘P` | Go to |
+| `⌘J` | Inbox |
+| `⌘B` | hide or show the sidebar |
+| `⌃⇥` | switch agent: hold `⌃`, tap `⇥`, let go |
+| `⌘⇧O` | open the focused pane's folder in an editor |
+| `⌘⇧T` | reopen the last closed tab |
+| `⌘⇧H` | past Claude Code sessions |
+| `⌘⇧N` | notes |
+
+## Make it yours
+
+**Settings › Look** has a switch for most things: how much shows through the glass,
+whether the sidebar slides away or folds to a rail, color dots or letters for spaces,
+which buttons the top row has, and what the inbox and the Dock badge count.
+
+To change colors, copy `themes/lerdr-light.json` or `lerdr-dark.json` under a new name
+and edit the copy, so an update doesn't undo it.
+
+**A button for your own mod.** Declare one in its `mod.json` and Lerdr puts it in the
+top row, as a side panel or a tab:
+
+```json
+{ "button": { "label": "Board", "opens": "panel", "order": 1 } }
+```
+
+### Claude's limits
+
+Claude Code tells its status line how much of your plan is used. Pass that on to
+Lerdr's small script, after your status line command reads its input:
+
+```sh
+input=$(cat)
+printf '%s' "$input" | sh ~/.config/herdr-app/mods/lerdr-status/claude-usage.sh
+```
+
+The numbers turn yellow at 70% and red at 90%. Click them for reset times.
+
+## What it runs
+
+Lerdr makes no network requests of its own. On your computer, its mods run:
+
+- `git`, for branches and changed lines. It never writes to your repos.
+- `hc`, Herdr's own tool, to read what a waiting agent asks, send your answer and list
+  your machines.
+- `sh`, `open` and `osascript`, to find and open editors, find Claude Code sessions
+  under `~/.claude` and post macOS notifications.
+
+On a remote space, `git` runs on that machine. [RECIPE.md](RECIPE.md) has the details,
+and enough to rebuild the layout from scratch.
+
+## Coming from Merdr
+
+Lerdr is the redesign of [Merdr](https://github.com/melik-droid/Merdr). They install
+side by side and share space colors, pins, notes and the inbox, so you can switch back
+and forth. If your status line calls Merdr's `claude-usage.sh`, change it to the path
+above before you uninstall Merdr.
+
+## License
+
+MIT. Several mods started as Herdr's own (Apache-2.0). Lerdr is not affiliated with
+Herdr.

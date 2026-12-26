@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "New",
+  "focusable": true,
+  "overlay": { "kind": "popup", "width": 260, "height": 520 }
+}
