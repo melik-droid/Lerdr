@@ -72,6 +72,14 @@ done
 [ "$refuse" -eq 0 ] || exit 1
 
 mkdir -p "$HOME_DIR/layouts" "$HOME_DIR/mods" "$HOME_DIR/themes" || exit 1
+# The layout's marker holds the version and a checksum for each installed file:
+# the updater (mods/lerdr-bar/update.sh) tells from it what is new and what the
+# person changed. Without checksums until the end, so that an install cut short
+# doesn't look like their changes.
+MARKER="$HOME_DIR/layouts/.lerdr-owned-lerdr"
+if [ -s "$MARKER" ]; then
+	was=$(sed -n 's/^version //p' "$MARKER"); echo "version ${was:-0}" > "$MARKER" || exit 1
+fi
 for m in $MODS; do
 	dest="$HOME_DIR/mods/$m"
 	rm -rf "$dest.lerdr-new"
@@ -90,14 +98,16 @@ for t in "$SRC"/themes/*.json; do
 done
 cp "$SRC/layouts/lerdr.json" "$HOME_DIR/layouts/lerdr.json.lerdr-new" \
 	&& mv "$HOME_DIR/layouts/lerdr.json.lerdr-new" "$HOME_DIR/layouts/lerdr.json" || exit 1
-: > "$HOME_DIR/layouts/.lerdr-owned-lerdr"
+[ -e "$MARKER" ] || : > "$MARKER"
 rm -f "$HOME_DIR/layouts/.lerdr-owned-lerdr.json"
 say "installed layouts/lerdr.json"
 
 # keys.json: add each section of the package's keys.json the person doesn't have.
 # osascript's JavaScript reads and writes the JSON (every Mac has it).
 if [ -f "$SRC/keys.json" ]; then
-	r=$(osascript -l JavaScript "$TOOLS/keys.js" add "$HOME_DIR/keys.json" "$SRC/keys.json" "$(date +%Y%m%d-%H%M%S)")
+	# The keys offered last time: one of those the person has since removed stays removed.
+	offered="$HOME_DIR/layouts/.lerdr-owned-keys"
+	r=$(osascript -l JavaScript "$TOOLS/keys.js" add "$HOME_DIR/keys.json" "$SRC/keys.json" "$(date +%Y%m%d-%H%M%S)" "$offered")
 	hand="add layout:lerdr from this folder's keys.json to it by hand (it gives cmd-b the sliding sidebar)"
 	case "$r" in
 	missing) say "keys: $HOME_DIR/keys.json is not there yet (Herdr writes it on its first start); $hand" ;;
@@ -105,6 +115,7 @@ if [ -f "$SRC/keys.json" ]; then
 	invalid) echo "lerdr: $HOME_DIR/keys.json is not valid JSON; left it alone, $hand" >&2 ;;
 	failed) echo "lerdr: could not write $HOME_DIR/keys.json; left it as it was, $hand" >&2 ;;
 	*)
+		cp "$SRC/keys.json" "$offered"
 		echo "$r" | while read -r what name; do
 			case "$what" in
 			added) say "keys: added $name" ;;
@@ -112,6 +123,16 @@ if [ -f "$SRC/keys.json" ]; then
 			esac
 		done ;;
 	esac
+fi
+
+v=$(sed -n 1p "$SRC/VERSION" 2>/dev/null)
+if [ -n "$v" ]; then
+	(cd "$HOME_DIR" && echo "version $v" && {
+		for m in $MODS; do find "mods/$m" -type f ! -name '.*'; done
+		for t in "$SRC"/themes/*.json; do echo "themes/$(basename "$t")"; done
+		echo layouts/lerdr.json
+	} | while IFS= read -r f; do shasum -a 256 "$f"; done) > "$MARKER.new" && mv "$MARKER.new" "$MARKER" || exit 1
+	say "this is Lerdr $v"
 fi
 
 if [ "$CHECK" -eq 1 ]; then

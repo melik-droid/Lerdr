@@ -114,7 +114,12 @@ secondary text.
 - Programs: `git` (branches; `--no-optional-locks` for changed lines), `hc` (`read`,
   `keys`, `send`, `get`, `machine`), `sh` (finds editors, sessions under `~/.claude` and
   mods' `mod.json`), `open`, `osascript`, and `~/Applications/Herdr Notify.app` if you
-  have it. Nothing of its own uses the network.
+  have it. Only the updater uses the network: `curl`, to this repo on GitHub.
+- Updates: `lerdr-bar` runs `update.sh` once a day (`update.js` says when; option `updates`:
+  `auto`, `tell`, `off`; command `update`). It compares `VERSION` with the one `install.sh`
+  wrote into `layouts/.lerdr-owned-lerdr`, checks that file's checksums for edits by the
+  person, installs the new package into a temporary home with `herdr-app check`, and only
+  then runs its installer on the real one, on its own, since that restarts `lerdr-bar`.
 
 ## Watch out
 

@@ -1,19 +1,20 @@
 // lerdr's top row, over the terminals: the shown space's tabs, then Changes and
 // Files, other mods' buttons, the editor, past sessions, notes and Settings. The
 // layout makes it a place to drag the window by; its own controls stop the press.
-// It also moves the sidebar and the side panel, and keeps the Dock badge and the
-// alert sound.
+// It also moves the sidebar and the side panel, keeps the Dock badge and the
+// alert sound, and brings Lerdr up to date.
 //
 // Tabs from Herdr's tabs mod and the panel handling from its toolbar (Apache-2.0).
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, window } from "herdr";
+import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, notify, window } from "herdr";
 import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
 import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
 import { stepGroup, nthSpace } from "./groups.js";
 import { readDiff } from "./git.js";
 import { withSound } from "./sounds.js";
+import { updateDue, updateAnswer } from "./update.js";
 import { numberKey } from "./sheet.js";
 
 // ctrl-1 to ctrl-9 (keys.json): the nth space the sidebar lists.
@@ -65,6 +66,7 @@ export default class Bar extends View {
           if (id) goGroup(id);
           else run("pane.go", { direction: next ? "right" : "left" });
         }
+        else if (c === "update") this.update(true, cx);
         // Go to's "Show changes" and "Show files", once the tab it went to is the shown one.
         else if (c === "changes" || c === "files") cx.timer.after(250, (cx) => { this.pending = null; this.showPanel(c, cx); });
         cx.notify();
@@ -72,6 +74,7 @@ export default class Bar extends View {
     });
     this.watchMods(cx);
     cx.timer.every(1000, (cx) => this.checkDiff(cx));
+    cx.timer.every(300000, (cx) => this.update(false, cx));
     // The agents in the order they were last looked at, for the switcher
     // (ctrl-tab): shared "merdr.recentAgents", newest first. Kept here: the sidebar can be hidden.
     cx.timer.every(600, () => {
@@ -410,6 +413,30 @@ export default class Bar extends View {
         } catch {}
         await new Promise((done) => cx.timer.after(400, done));
       }
+    });
+  }
+
+  // Settings › Look › Lerdr updates. `asked`: the person clicked the note about a
+  // new version. Every window has a top row; the time kept is the same for all, so
+  // one of them looks. Once installed, Herdr starts this mod again by itself.
+  update(asked, cx) {
+    const mode = layoutOptions().updates, now = Date.now(), at = localStorage.getItem("updateAt");
+    if (mode === "off" && !asked) return;
+    if (at === null) localStorage.setItem("updateAt", String(now));
+    if (!asked && !updateDue(now, at === null ? null : Number(at), Boolean(window()?.active))) return;
+    localStorage.setItem("updateAt", String(now));
+    const install = asked || mode !== "tell";
+    cx.spawn(async () => {
+      const r = await exec("sh", [`${appHome()}/mods/lerdr-bar/update.sh`, install ? "install" : "look", appHome()], { timeout: 300000 }).catch(() => null);
+      const { state, version, note, why } = updateAnswer(r?.stdout);
+      if (state === "failed") {
+        console.log(`lerdr update: ${why}`);
+        if (asked) notify({ title: "Lerdr couldn't be updated", body: `Nothing was changed: ${why}`, level: "warning" });
+      }
+      if (!["new", "edited"].includes(state) || (!asked && localStorage.getItem("updateTold") === version)) return;
+      localStorage.setItem("updateTold", version);
+      if (state === "new") notify({ title: `Lerdr ${version} is out`, body: `Click to update. ${note}`.trim(), action: { name: "lerdr-bar.update" } });
+      else notify({ title: `Lerdr ${version} wasn't installed`, body: "You changed Lerdr's files here." });
     });
   }
 

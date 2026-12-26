@@ -168,6 +168,26 @@
         }
       ]
     },
+    "updates": {
+      "kind": "choice",
+      "label": "Lerdr updates",
+      "description": "Once a day Lerdr looks for a new version on GitHub. Automatic installs it while you are in another app; your terminals keep running.",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "tell",
+          "label": "Tell me first"
+        },
+        {
+          "value": "off",
+          "label": "Off"
+        }
+      ]
+    },
     "toast_question": {
       "kind": "switch",
       "label": "Question in notifications",

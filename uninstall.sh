@@ -38,6 +38,7 @@ for marker in "$HOME_DIR"/themes/.lerdr-owned-*; do
 done
 if [ -e "$HOME_DIR/layouts/.lerdr-owned-lerdr" ] || [ -e "$HOME_DIR/layouts/.lerdr-owned-lerdr.json" ]; then
 	rm -f "$HOME_DIR/layouts/lerdr.json" "$HOME_DIR/layouts/.lerdr-owned-lerdr" "$HOME_DIR/layouts/.lerdr-owned-lerdr.json" \
+		"$HOME_DIR/layouts/.lerdr-owned-keys" \
 		&& say "removed layouts/lerdr.json"
 fi
 

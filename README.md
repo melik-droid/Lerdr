@@ -89,8 +89,13 @@ Lerdr's section stays yours. `⌘⇧L` takes you back to your other layouts.
 | `--no-check` | skip the version check and `herdr-app check` |
 | `--home DIR` | install into another Herdr home |
 
-**Update:** `git -C Lerdr pull && sh Lerdr/install.sh`. This replaces Lerdr's own
-files, with any edits you made to them.<br>
+**Updates** come by themselves. Once a day, while you are in another app, Lerdr looks for
+a new version here on GitHub, tries it in a folder of its own, and installs it if it
+passes. Terminals keep running. If you changed Lerdr's files, it leaves them alone and
+tells you there is a new version. **Settings › Look › Lerdr updates** has *Tell me first*
+and *Off* too.<br>
+**By hand**, or once if your Lerdr is from before 1.0: `git -C Lerdr pull && sh Lerdr/install.sh`.
+This replaces Lerdr's own files, with any edits you made to them.<br>
 **Uninstall:** `sh Lerdr/uninstall.sh`. It removes only what the installer added.
 
 ## Keys
