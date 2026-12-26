@@ -7,6 +7,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input } from "gpui-base";
+import { keys, layoutOptions, shared, window } from "herdr";
 
 // Row heights, for lists: a popup is as tall as its content, but a list that
 // scrolls must be given its height.
@@ -138,3 +139,9 @@ export function keyLabel(binding, mac) {
   const names = { enter: "↵", escape: "Esc", tab: "⇥", backspace: "⌫", left: "←", right: "→", up: "↑", down: "↓", space: "Space" };
   return parts.map((p) => mods[p.toLowerCase()] ?? names[p.toLowerCase()] ?? (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1))).join("");
 }
+
+// The key bound to an action, as text; "" when there is none.
+export const shortcut = (action) => keyLabel(keys().find((k) => (k.section === `layout:${shared("layout")}` || k.section === "global") && k.action === action)?.keys, window()?.platform === "macos");
+
+// The key shown at the end of a tab or a space, like "⌘2"; "" when switched off.
+export const numberKey = (action) => (layoutOptions().shortcut_numbers === false ? "" : shortcut(action));

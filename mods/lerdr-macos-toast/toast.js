@@ -1,15 +1,18 @@
 // Lerdr's notifications: Herdr's corner note (Herdr's own and every notify())
 // drawn as a rounded island, and each one kept in the inbox's Earlier list. A
 // note about an agent names it (its title, not "tab 1") and, while it waits on
-// the person, says what it asks, read off its screen. Click to run its action
+// the person, says what it asks, read off its screen. Beside the title: the key
+// that goes there, or the workspace it is in when that is not the shown one. Click to run its action
 // (an agent: go to it); the x only dismisses it.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, checking, shared, setShared, agents, hc, layoutOptions } from "herdr";
+import { props, closeOverlay, run, theme, checking, spaces, shared, setShared, agents, hc, layoutOptions } from "herdr";
 import { inboxAdd, agentName, askOf, noteWhere } from "./model.js";
 import { programIcon } from "./ask.js";
-import { alpha, picked, pointed } from "./sheet.js";
+import { alpha, picked, pointed, numberKey } from "./sheet.js";
+import { GROUPS, look, keyCap, markColor, spaceKey } from "./look.js";
+import { groupOf } from "./groups.js";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 
@@ -17,6 +20,19 @@ const agentOf = (p) => {
   const terminal = p.action?.name === "agent.focus" ? p.action.args?.terminal : null;
   return terminal ? agents().find((a) => a.address === terminal) ?? null : null;
 };
+
+// The key that reaches the agent from here (its tab's in the shown space, its
+// space's elsewhere). Those keys count in the shown workspace only, so an agent
+// in another one gets that one's name instead.
+function place(agent) {
+  const t = look(), s = shared(GROUPS), group = s?.list?.find((g) => g.id === groupOf(s, agent.space));
+  if (group && group.id !== s.at) {
+    return h_flex().flex_none().max_w(110).gap(5).items_center().text_size(12).text_color(t.muted)
+      .child(div().size(7).flex_none().rounded_full().bg(markColor(t, group.color))).child(div().min_w(0).truncate().child(group.name));
+  }
+  const key = numberKey(spaces().find((x) => x.id === agent.space)?.active ? `tab.select:${agent.tab_index}` : spaceKey(agent.space));
+  return key ? keyCap(t, key) : null;
+}
 
 export default class LerdrToast extends View {
   init(_props, cx) {
@@ -49,6 +65,7 @@ export default class LerdrToast extends View {
     const text = (value) => p.fitHeight
       ? div().child(value)
       : div().truncate().child(typeof value === "string" ? value.split("\n", 1)[0] : value);
+    const spot = agent ? place(agent) : null;
     const color = t[DOT[p.level] ?? "accent"];
     // As in the inbox: the agent's program in a square, the note's color on its corner.
     const badge = p.icon ? div().size(32).flex_none().flex().items_center().justify_center().child(image(p.icon).w(20).h(20))
@@ -80,7 +97,9 @@ export default class LerdrToast extends View {
           .flex_1()
           .min_w(0)
           .gap(3)
-          .child(text(login ? `${login[1]} needs a login: run` : p.title ?? "").font_semibold().text_size(13).text_color(t.foreground))
+          .child(h_flex().min_w(0).gap(8).items_center()
+            .child(text(login ? `${login[1]} needs a login: run` : p.title ?? "").min_w(0).font_semibold().text_size(13).text_color(t.foreground))
+            .when(Boolean(spot), (el) => el.child(spot)))
           .when(!login && Boolean(body), (el) => el.child(text(body).text_size(12).text_color(t.muted).when(Boolean(this.question), (e) => e.tooltip(where))))
           .when(Boolean(login), (el) => el.child(h_flex().gap(8).items_center()
             .child(div().flex_1().min_w(0).truncate().tooltip(command).text_size(12).text_color(t.muted).child(command))

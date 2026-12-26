@@ -1,4 +1,5 @@
-// Groups of spaces (work, home, ...): the sidebar shows one at a time. Pure logic;
+// Groups of spaces (work, home, ...), called workspaces on screen: the sidebar
+// shows one at a time. Pure logic;
 // look.js reads and writes the shared state "lerdr.groups":
 //   { list: [{ id, name, color }], of: { space: group }, last: { group: space }, at, seen }
 // `at`: the group shown. `seen`: the shown space it was last matched to, so that
@@ -25,15 +26,17 @@ export function settle(s, spaces, active) {
   return at === s.at && of === s.of && last === s.last && seen === s.seen ? s : { ...s, at, of, last, seen };
 }
 
-// The first group takes every space there is; a later one starts empty.
-export function addGroup(s, group, spaces) {
+// The first group takes every space there is; a later one starts with those in
+// `take`, or empty.
+export function addGroup(s, group, spaces, take = []) {
   if (!has(s)) return { list: [group], of: Object.fromEntries(spaces.map((id) => [id, group.id])), last: {}, at: group.id, seen: null };
-  return { ...s, list: [...s.list, group], at: group.id };
+  return moveSpace({ ...s, list: [...s.list, group], at: group.id }, take, group.id);
 }
 
 export const editGroup = (s, id, patch) => ({ ...s, list: s.list.map((g) => (g.id === id ? { ...g, ...patch } : g)) });
 
-export const moveSpace = (s, space, id) => ({ ...s, of: { ...s.of, [space]: id } });
+// `space`: one, or a list of them.
+export const moveSpace = (s, space, id) => ({ ...s, of: { ...s.of, ...Object.fromEntries([space].flat().map((one) => [one, id])) } });
 
 // Its spaces go to the first group left. null: that was the last one.
 export function removeGroup(s, id) {
@@ -55,6 +58,13 @@ export function stepGroup(s, by) {
   const n = s?.list?.length ?? 0, at = n > 1 ? s.list.findIndex((g) => g.id === s.at) : -1;
   return at < 0 ? null : s.list[(at + by + n) % n].id;
 }
+
+// The nth space (from 1) as the sidebar lists them: of the group shown, or of all
+// without groups. null: there is none, and nothing should move.
+export const nthSpace = (s, spaces, n) => (has(s) ? spaces.filter((id) => groupOf(s, id) === s.at) : spaces)[n - 1] ?? null;
+
+// Where a space stands in its own group, from 1: the n that nthSpace finds it by.
+export const spaceNumber = (s, spaces, id) => (has(s) ? spaces.filter((one) => groupOf(s, one) === groupOf(s, id)) : spaces).indexOf(id) + 1;
 
 // The groups out of sight where an agent waits for the person.
 export function waiting(s, agents) {

@@ -1,4 +1,4 @@
-// The small window for one group of spaces: its name, its color, and Create or
+// The small window for one group of spaces (a workspace, on screen): its name, its color, and Create or
 // Delete. Opened by the + and by right-clicking a group at the sidebar's bottom.
 
 import { div, svg } from "gpui-kit";
@@ -34,7 +34,7 @@ export class GroupForm {
     const name = this.name.trim();
     if (!this.id) {
       if (!name) return;
-      setShared(GROUPS, addGroup(shared(GROUPS), { id: `g${Date.now().toString(36)}`, name, color: this.color }, spaces().map((s) => s.id)));
+      setShared(GROUPS, addGroup(shared(GROUPS), { id: `g${Date.now().toString(36)}`, name, color: this.color }, spaces().map((s) => s.id), props().take));
     }
     closeOverlay(props().overlay);
   }
@@ -47,18 +47,18 @@ export class GroupForm {
   body(t) {
     const ready = Boolean(this.name.trim()), first = !shared(GROUPS)?.list?.length;
     return sheet(t, "sidebar-group").py(5)
-      .child(section(t, this.id ? "Group" : "New group").px(13).pt(5))
+      .child(section(t, this.id ? "Workspace" : "New workspace").px(13).pt(5))
       .child(div().px(10).pb(8).child(Input.new(this.input).w_full().h(30).px(9).rounded(7).border(1).border_color(t.input).bg(t.popover).text_size(13)))
       .child(h_flex().px(11).pb(8).gap(4).children(PALETTE.map((c) => div().id(`color-${c}`).size(26).flex().items_center().justify_center().rounded(7).cursor_pointer()
         .when(c === this.color, (el) => el.bg(t.pick)).when(c !== this.color, (el) => el.hover((s) => s.bg(t.point)))
         .on_click((_e, cx) => { this.color = c; this.save(); cx.notify(); })
         .child(div().size(12).rounded_full().bg(markColor(t, c))))))
-      .when(!this.id && first, (el) => el.child(div().px(13).pb(8).text_size(12).text_color(t.dim).child("All your spaces start in it.")))
+      .when(!this.id && first, (el) => el.child(div().px(13).pb(8).text_size(12).text_color(t.dim).child("Workspaces keep spaces apart, like work and home. All your spaces start in this one; right-click a space to move it.")))
       .when(!this.id, (el) => el.child(h_flex().id("group-create").mx(10).mb(5).h(30).items_center().justify_center().rounded(7).font_medium()
         .when(ready, (x) => x.bg(t.accent).text_color(t.popover).cursor_pointer().on_click(() => this.done()))
         .when(!ready, (x) => x.bg(t.point).text_color(t.dim)).child("Create")))
       .when(Boolean(this.id), (el) => el.child(rule(t)).child(row(t, {
-        id: "group-delete", compact: true, danger: true, title: "Delete group", icon: svg(icon("x")).size(14).text_color(t.blocked),
+        id: "group-delete", compact: true, danger: true, title: "Delete workspace", icon: svg(icon("x")).size(14).text_color(t.blocked),
         onClick: () => this.remove(),
       })).child(div().px(13).pb(5).text_size(12).text_color(t.dim).child("Its spaces stay open.")));
   }

@@ -9,10 +9,15 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, checking, setBadge, window } from "herdr";
 import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
-import { look, icon, iconButton, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
-import { stepGroup } from "./groups.js";
+import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
+import { stepGroup, nthSpace } from "./groups.js";
 import { readDiff } from "./git.js";
+import { numberKey } from "./sheet.js";
 
+// ctrl-1 to ctrl-9 (keys.json): the nth space the sidebar lists.
+const NTH = ["space-1", "space-2", "space-3", "space-4", "space-5", "space-6", "space-7", "space-8", "space-9"];
+
+const KEY = 26; // the "⌘1" at the end of a tab
 const SIDEBAR_MS = 260;
 const PANEL_MS = 220;
 const PANEL = 368, PANEL_MIN = 280;
@@ -42,6 +47,10 @@ export default class Bar extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "sidebar") this.toggleSidebar(cx);
+        else if (NTH.includes(c)) {
+          const id = nthSpace(groupsNow(), spaces().map((s) => s.id), NTH.indexOf(c) + 1);
+          if (id) run("space.select", { id });
+        }
         else if (c === "next-group" || c === "prev-group") {
           // Without another group the keys keep Herdr's meaning: the split beside.
           const next = c === "next-group", id = stepGroup(groupsNow(), next ? 1 : -1);
@@ -292,6 +301,7 @@ export default class Bar extends View {
       const program = lead?.program;
       const name = mine[0] ? agentLabel(mine[0], c, mine.length > 1) : c.named ? c.name : program?.name ?? "Terminal";
       const entering = fresh.has(c.id);
+      const number = numberKey(`tab.select:${i + 1}`);
       return h_flex().id(`tab-${c.id}`).relative().h(TAB).px(10).gap(7).rounded(7).items_center().flex_none().text_size(13).cursor_pointer()
         .on_size_change((size, cx) => {
           // Sizes arrive in screen px; positions are layout px, which the app's zoom scales.
@@ -322,9 +332,11 @@ export default class Bar extends View {
         .when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).flex_none().text_color(t.muted) : image(program.icon).size(14).flex_none()))
         .child(div().max_w(180).truncate().when(c.active, (el) => el.font_medium()).child(c.zoomed ? `${name} · zoomed` : name))
         .when(["working", "blocked", "done"].includes(c.status), (el) => el.child(statusMark(t, c.status, `tab-mark-${c.id}`, 12)))
-        .when(c.active, (el) => el.child(div().id(`close-${c.id}`).size(16).mr(-4).flex_none().flex().items_center().justify_center().rounded(4)
+        // The shown tab has its x where the others have their key, equally wide.
+        .when(Boolean(number) && !c.active, (el) => el.child(keyCap(t, number).min_w(KEY)))
+        .when(c.active, (el) => el.child(h_flex().flex_none().justify_end().when(Boolean(number), (x) => x.w(KEY)).when(!number, (x) => x.mr(-4)).child(div().id(`close-${c.id}`).size(16).flex_none().flex().items_center().justify_center().rounded(4)
           .text_color(t.dim).hover((s) => s.bg(t.pick).text_color(t.foreground)).on_mouse_down("left", stop).on_mouse_up("left", stop)
-          .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg(icon("x")).size(11))));
+          .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg(icon("x")).size(11)))));
     };
     // As wide as its tabs, so the + stays beside the last one; less when they don't fit.
     const total = shown.reduce((sum, c) => sum + (this.widths[c.id] ?? 120) + 2, 0);

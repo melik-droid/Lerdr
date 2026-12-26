@@ -1,6 +1,7 @@
 // Lerdr's context menus: a terminal's (the layout's terminal_menu), a tab's and
 // a space's (right-click in Lerdr's tab strip and Spaces list). Opened as a
-// popup with props { tab: "pane" | "tab" | "space" | "global", target }. Up and
+// popup with props { tab: "pane" | "tab" | "space" | "spaces" | "global", target }
+// ("spaces": several picked in the sidebar, target { ids }). Up and
 // Down move, Enter runs, Esc closes. The items are Herdr's own menu's
 // (Apache-2.0), drawn in Lerdr's popup look; a command "worktree" opens the
 // worktree dialog instead.
@@ -25,10 +26,13 @@ async function checkout(folder, on) {
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
 }
 
-// The other groups a space can move to.
-function moves(space) {
-  const s = shared(GROUPS), others = (s?.list ?? []).filter((g) => g.id !== groupOf(s, space));
-  return others.length ? ["-", "Move to group", ...others.map((g) => [g.name, "group", { space, group: g.id, color: g.color }])] : [];
+// The other groups (called workspaces on screen) that spaces of one group can
+// move to, and a new one.
+function moves(ids) {
+  const s = shared(GROUPS);
+  if (!s?.list?.length) return [];
+  return ["Move to workspace", ...s.list.filter((g) => g.id !== groupOf(s, ids[0])).map((g) => [g.name, "group", { ids, group: g.id, color: g.color }]),
+    ["New workspace…", "group.new", { ids }]];
 }
 
 // [label, command, args], "-" for a line, or any other string for a small heading.
@@ -72,10 +76,13 @@ function items(p, git) {
         ["Rename", "space.rename", { id: tg.id }],
         ...(git ? ["-", ["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
-        ...moves(tg.id),
+        "-",
+        ...moves([tg.id]),
         "-",
         ["Close space", "space.close", { id: tg.id }],
       ];
+    case "spaces":
+      return [`${tg.ids.length} spaces`, "-", ...moves(tg.ids)];
     default:
       return [
         ["New space", "space.new", {}],
@@ -119,7 +126,8 @@ export default class LerdrMenu extends View {
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
-    else if (it[1] === "group") setShared(GROUPS, moveSpace(shared(GROUPS), it[2].space, it[2].group));
+    else if (it[1] === "group") setShared(GROUPS, moveSpace(shared(GROUPS), it[2].ids, it[2].group));
+    else if (it[1] === "group.new") openOverlay({ mod: "lerdr-sidebar", kind: "popup", width: 236, height: 260, props: { group: "new", take: it[2].ids } });
     else run(it[1], it[2]);
   }
 

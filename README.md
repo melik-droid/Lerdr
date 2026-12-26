@@ -40,11 +40,12 @@ space). It hides idle agents and branch names too.
 
 ![The Separate view in dark mode, with the Changes panel open](images/separate.png)
 
-**Keep work and home apart.** Put spaces in groups and see one group at a time. Switch
-in the row at the bottom of the sidebar, or with `⌘⌥←` and `⌘⌥→`. A group where an agent
-needs you is marked there. The `+` makes a group; right-click a group to rename, recolor
-or delete it, and a space to move it to another. Go to, the inbox and the other
-shortcuts still reach all of them.
+**Keep work and home apart.** Put spaces in workspaces and see one workspace at a time.
+*New workspace* at the bottom of the sidebar makes the first one, `+` the next. Switch in
+that row, or with `⌘⌥←` and `⌘⌥→`; a workspace where an agent needs you is marked there.
+To move spaces, `⌘`-click the ones you want and right-click, then pick a workspace.
+Right-click a workspace to rename, recolor or delete it. Go to, the inbox and the agent
+switcher still reach all of them.
 
 ### And also
 
@@ -93,7 +94,9 @@ files, with any edits you made to them.<br>
 | `⌘P` | Go to |
 | `⌘J` | Inbox |
 | `⌘B` | hide or show the sidebar |
-| `⌘⌥←` `⌘⌥→` | previous or next group of spaces; with fewer than two, the split beside, as in Herdr |
+| `⌃1` to `⌃9` | the space at that place in the workspace shown |
+| `⌘1` to `⌘9` | the tab at that place, as in Herdr |
+| `⌘⌥←` `⌘⌥→` | previous or next workspace; with fewer than two, the split beside, as in Herdr |
 | `⌃⇥` | switch agent: hold `⌃`, tap `⇥`, let go |
 | `⌘⇧O` | open the focused pane's folder in an editor |
 | `⌘⇧T` | reopen the last closed tab |
@@ -104,7 +107,7 @@ files, with any edits you made to them.<br>
 
 **Settings › Look** has a switch for most things: how much shows through the glass,
 whether the sidebar slides away or folds to a rail, color dots or letters for spaces,
-which buttons the top row has, and what the inbox and the Dock badge count.
+which buttons the top row has, whether tabs and spaces show their `⌘1` and `⌃1`, and what the inbox and the Dock badge count.
 
 To change colors, copy `themes/lerdr-light.json` or `lerdr-dark.json` under a new name
 and edit the copy, so an update doesn't undo it.

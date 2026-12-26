@@ -6,7 +6,7 @@
 //
 // Props: {} the list; { head: true } the line beside the window buttons;
 // { display: true } the Display menu; { add: true } the + menu; { group: id or
-// "new" } the window for one group.
+// "new", take: spaces for the new one } the window for one group.
 //
 // The rows are one flat list (see spaceRows and agentRows in model.js), each in
 // a slot whose height opens and closes it. Behind them one selection slides.
@@ -15,17 +15,15 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, spaces, machines, panes, focused, run, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, keys, window, settings, layoutOptions } from "herdr";
 import { ROWS, spaceRows, pinnedRows, agentRows, rowSpot, arrivals, agentLabel, attention, topStatus } from "./model.js";
-import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE } from "./look.js";
+import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE, spaceKey } from "./look.js";
 import { groupOf, inGroup, waiting } from "./groups.js";
 import { GroupForm } from "./group.js";
-import { sheet, section, row as menuRow, rule, keyLabel } from "./sheet.js";
+import { sheet, section, row as menuRow, rule, alpha, shortcut, numberKey } from "./sheet.js";
 import { Asks } from "./ask.js";
 import { Refs } from "./refs.js";
 
 const PAD = 10; // the list's margin on both sides
 const FOLD = { duration: 220, easing: "ease-in-out" };
-
-const shortcut = (action) => keyLabel(keys().find((k) => (k.section === `layout:${shared("layout")}` || k.section === "global") && k.action === action)?.keys, window()?.platform === "macos");
 
 // The spring's width while the sidebar slides: it keeps its full width, pinned to
 // the column's right edge, so it leaves under the window's edge.
@@ -50,6 +48,7 @@ export default class Sidebar extends View {
     this.pressed = null; // a space being dragged
     this.over = null;
     this.hover = null;
+    this.marked = new Set(); // spaces picked with cmd-click, to move together
     try { this.folded = new Set(JSON.parse(localStorage.getItem("folded") ?? "[]")); } catch { this.folded = new Set(); }
     // The times beside the agents.
     cx.timer.every(30000, (cx) => { if (window()?.visible !== false) cx.notify(); });
@@ -158,8 +157,13 @@ export default class Sidebar extends View {
         .when(on && !rail, (el) => el.child(div().max_w(96).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(g.name)))
         .when(needs, (el) => el.child(statusMark(t, "blocked", `group-mark-${g.id}`, 12)));
     });
-    const add = iconButton(t, "group-add", "plus", form("new"), 24).text_color(t.dim).tooltip("New group of spaces");
+    const add = iconButton(t, "group-add", "plus", form("new"), 24).text_color(t.dim).tooltip(cells.length ? "New workspace" : "New workspace, to keep spaces apart");
     if (rail) return v_flex().flex_none().py(8).gap(2).items_center().children(cells).child(add);
+    // Before the first group a bare + would say nothing: it is spelled out.
+    if (!cells.length) return h_flex().flex_none().h(40).px(PAD).items_center().justify_center()
+      .child(h_flex().id("group-first").h(26).px(9).gap(6).items_center().rounded(7).cursor_pointer().text_size(12.5).text_color(t.dim)
+        .hover((s) => s.bg(t.point).text_color(t.foreground)).tooltip("Keep spaces apart, like work and home").on_click(form("new"))
+        .child(svg(icon("plus")).size(12)).child("New workspace"));
     return h_flex().flex_none().h(40).px(PAD).gap(2).items_center()
       .child(div().w(24).flex_none()) // as wide as the +, so the groups sit in the middle
       .child(h_flex().id("groups").flex_1().min_w(0).items_center().overflow_x_scroll()
@@ -204,17 +208,40 @@ export default class Sidebar extends View {
         .child(svg(icon("chevron-right")).size(11).flex_none()));
   }
 
+  // cmd-click picks spaces of a group to move them together; without groups it is a plain click.
+  mark(id, cx) {
+    this.marked.has(id) ? this.marked.delete(id) : this.marked.add(id);
+    cx.notify();
+  }
+
+  // Right-click: the menu of every picked space, or of the one under the pointer alone.
+  spaceMenu(id, cx) {
+    if (!this.marked.has(id)) this.marked.clear();
+    const ids = spaces().map((s) => s.id).filter((one) => this.marked.has(one));
+    openOverlay({ mod: "lerdr-menu", kind: "popup", width: 230, height: 410 + 30 * (shared(GROUPS)?.list?.length ?? 0),
+      props: ids.length > 1 ? { tab: "spaces", target: { ids } } : { tab: "space", target: { id } } });
+    cx.notify();
+  }
+
   spaceRow(t, r) {
     const { w, i, g, tree } = r.place;
     const from = this.pressed === null ? -1 : spaces().findIndex((s) => s.id === this.pressed);
     const branch = this.view.branch && g?.branch && g.branch.toLowerCase() !== w.name.toLowerCase() ? g.branch : "";
     const over = this.hover === r.key;
-    return this.hovers(h_flex().id(r.key).relative().h(ROWS.space).pl(tree ? 20 : 8).pr(6).gap(8).items_center().rounded(7).cursor_pointer(), r.key, ROWS.space, t, r.on)
+    const number = r.on ? "" : numberKey(spaceKey(w.id)); // you are there already
+    return this.hovers(h_flex().id(r.key).relative().h(ROWS.space).pl(tree ? 20 : 8).pr(8).gap(8).items_center().rounded(7).cursor_pointer(), r.key, ROWS.space, t, r.on)
       .when(r.on && !this.spot, (el) => el.bg(t.pick))
+      .child(div().id(`marked-${w.id}`).absolute().top(0).left(0).right(0).h(ROWS.space).rounded(7).bg(alpha(t.accent, "33"))
+        .opacity(this.marked.has(w.id) ? 1 : 0).transition("opacity", { duration: 120, easing: "ease-out" }))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent).when(from < i, (x) => x.bottom(0)).when(from > i, (x) => x.top(0))))
-      .on_mouse_down("left", () => { this.pressed = w.id; this.over = w.id; })
+      .on_mouse_down("left", (e, cx) => {
+        if (e.modifiers?.platform && shared(GROUPS)?.list?.length) return this.mark(w.id, cx);
+        this.marked.clear();
+        this.pressed = w.id;
+        this.over = w.id;
+      })
       .on_mouse_move((_e, cx) => {
         const source = spaces().find((s) => s.id === this.pressed);
         const at = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
@@ -230,7 +257,7 @@ export default class Sidebar extends View {
         } else if (source === w.id) run("space.select", { id: w.id });
         cx.notify();
       })
-      .on_mouse_down("right", () => openOverlay({ mod: "lerdr-menu", kind: "popup", width: 230, height: 380 + 30 * (shared(GROUPS)?.list?.length ?? 0), props: { tab: "space", target: { id: w.id } } }))
+      .on_mouse_down("right", (_e, cx) => this.spaceMenu(w.id, cx))
       .when(Boolean(g), (el) => el.tooltip([g.name, g.branch].filter(Boolean).join(" · ")))
       .child(tree ? svg(icon("branch")).size(13).flex_none().text_color(t.dim) : spaceMark(t, w))
       .child(div().flex_initial().min_w(40).truncate().font_medium().text_color(t.foreground).child(spaceLabel(w.name)))
@@ -239,7 +266,8 @@ export default class Sidebar extends View {
         .when(g?.ahead > 0, (el) => el.child(div().flex_none().child(`↑${g.ahead}`)))
         .when(g?.behind > 0, (el) => el.child(div().flex_none().child(`↓${g.behind}`))))
       .when(r.count > 0 && !r.open, (el) => el.when(Boolean(r.top), (x) => x.child(statusMark(t, r.top, `${r.key}-top`, 12))))
-      .when(r.count > 0 && (over || !r.open), (el) => el.child(this.chevron(t, `fold-${w.id}`, r.open, (cx) => this.toggle(w.id, cx))));
+      .when(r.count > 0 && (over || !r.open), (el) => el.child(this.chevron(t, `fold-${w.id}`, r.open, (cx) => this.toggle(w.id, cx))))
+      .when(Boolean(number), (el) => el.child(keyCap(t, number)));
   }
 
   agentRow(t, r) {
@@ -253,7 +281,7 @@ export default class Sidebar extends View {
     const fresh = a.status === "done" && !a.focused, needs = a.status === "blocked";
     return this.hovers(h_flex().id(r.key).relative().h(ROWS.agent).px(8).gap(8).items_center().rounded(7).cursor_pointer(), r.key, ROWS.agent, t, r.on)
       .when(r.on && !this.spot, (el) => el.bg(t.pick))
-      .on_click(() => run("pane.focus", { pane: a.pane }))
+      .on_click(() => { this.marked.clear(); run("pane.focus", { pane: a.pane }); })
       .on_mouse_down("right", () => openOverlay({ mod: "lerdr-menu", kind: "popup", width: 230, height: 380, props: { tab: "tab", target: { id: a.tab, space: a.space } } }))
       .tooltip([this.labels.get(a.address), a.program?.name].filter(Boolean).join(" · "))
       .child(statusMark(t, a.status, `mark-${a.address}`))
@@ -432,7 +460,7 @@ export default class Sidebar extends View {
       .child(div().flex_none().h(1).mx(24).my(8).bg(t.edge))
       .child(v_flex().id("rail-list").flex_1().min_h(0).gap(2).pb(12).overflow_y_scrollbar()
         .children(places.flatMap((p) => [
-          cell(`rail-${p.w.id}`, p.w.active && !list.some((a) => a.focused && a.space === p.w.id), p.w.name, () => run("space.select", { id: p.w.id }), spaceMark(t, p.w)),
+          cell(`rail-${p.w.id}`, p.w.active && !list.some((a) => a.focused && a.space === p.w.id), [p.w.name, shortcut(spaceKey(p.w.id))].filter(Boolean).join("  "), () => run("space.select", { id: p.w.id }), spaceMark(t, p.w)),
           ...list.filter((a) => a.space === p.w.id && (this.view.idle || a.status !== "idle" || a.focused))
             .map((a) => cell(`rail-${a.address}`, a.focused, this.labels.get(a.address), () => run("pane.focus", { pane: a.pane }), statusMark(t, a.status, `rail-mark-${a.address}`))),
         ])))
@@ -486,6 +514,8 @@ export default class Sidebar extends View {
     const every = this.refs.ordered();
     const groups = groupsNow(), group = groups?.at ?? null;
     const places = inGroup(groups, every);
+    // Picked spaces that moved, closed or are out of sight are no longer picked.
+    for (const id of [...this.marked]) if (!group || !places.some((p) => p.w.id === id)) this.marked.delete(id);
     if (narrow()) {
       setAgentOrder(every.flatMap((s) => list.filter((a) => a.space === s.w.id)).map((a) => a.address));
       return this.rail(t, places, list, groups);
@@ -504,7 +534,7 @@ export default class Sidebar extends View {
     const mine = group ? list.filter((a) => a.pinned || groupOf(groups, a.space) === group) : list;
     const { top, bottom } = group ? build(places, mine, group) : whole;
     if (group && !places.length) top.push(
-      { key: "group-empty", kind: "note", height: ROWS.space, gap: 0, text: "No spaces in this group yet" },
+      { key: "group-empty", kind: "note", height: ROWS.space, gap: 0, text: "No spaces in this workspace yet" },
       { key: "group-new", kind: "note", height: ROWS.space, gap: 0, text: "New space", go: () => run("space.new") });
 
     // Another group's page comes in from its side of the row. It is drawn beside

@@ -17,14 +17,15 @@ Left to right:
   **Inbox** (28px rows, with their keys and the inbox's count), a **Spaces** heading
   with a Display and a + button, and the list. Rows are inset 10px with 7px corners.
   - Space row, 28px: 7px color dot (or a 14px lettered square), name, branch, ahead
-    and behind. Agent row, 28px: 14px state circle, name, time since its state changed.
+    and behind, and its key (`⌃1`) in a small box at the right, like Go to's; the selected row has none. Agent row, 28px: 14px state circle, name, time since its state changed.
     Helper row, 26px, with tree lines. A question sits under its agent's row.
-  - Along the bottom, 40px: the groups of spaces, centered. The shown one is a 26px pill with an
+  - Along the bottom, 40px: the groups of spaces, called workspaces on screen,
+    centered. The shown one is a 26px pill with an
     8px color dot and its name, the others are dots, then a + button. Without groups,
-    only the +.
+    a quiet "+ New workspace" button in the middle.
 - **Work column**, solid `surface` (`#ffffff` light, `#0d0d0e` dark), with 1px `border`
   lines (`#e6e7ea` / `#232427`) between its parts:
-  - **Top row, 48px**: 28px tabs and +, then Changes with its line counts, Files, other
+  - **Top row, 48px**: 28px tabs, each ending in its key (`⌘1`) in the same box (the shown tab has its x there), and +, then Changes with its line counts, Files, other
     mods' buttons, editor, sessions, notes, Settings. With the sidebar hidden, it also
     has the sidebar button, the space's name and the inbox.
   - **Terminals**, split by a 1px line. Each pane has a 34px header: program icon,
@@ -59,7 +60,8 @@ secondary text.
   space joins the group shown, and the sidebar follows the shown space into its group. A
   group out of sight has the "needs you" mark when an agent there waits. Right-click a
   group for its name, color and Delete (its spaces go to the first group), a space for
-  Move to group.
+  Move to workspace. With groups, `cmd`-click picks spaces (accent at 20% over the row) and
+  the menu moves them together, to a group or a new one; a plain click lets go of them.
 - **Display menu**: Nested or Separate, sort (Separate only), idle agents, branch names.
 - **`cmd-b`** slides the sidebar out in 260ms. It keeps its full width and leaves under
   the window's edge. With the option on Rail it stops at the window buttons' width. The
@@ -84,8 +86,8 @@ secondary text.
   `{ group }` (its menus). Rows come from `spaceRows`, `pinnedRows` and `agentRows` in `model.js` as one
   flat list. `refs.js` tracks git and machines, from Herdr's `spaces`.
 - `lerdr-bar`: tabs, buttons, both slides, the panel remembered per space, the Dock
-  badge and the agent order. Commands `sidebar`, `changes`, `next-group` and
-  `prev-group`.
+  badge and the agent order. Commands `sidebar`, `changes`, `next-group`,
+  `prev-group` and `space-1` to `space-9` (the nth space of the group shown).
 - `lerdr-goto` and `lerdr-inbox`: the inbox subclasses Go to (a copy, `goto.js`).
 - `lerdr-status`, `lerdr-pane-header`, `lerdr-menu`, `lerdr-new`, `lerdr-open`,
   `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-macos-toast`: the rest.

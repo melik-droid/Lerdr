@@ -164,6 +164,12 @@
       "description": "An agent that needs you shows its question under its row. The Inbox always has it.",
       "default": true
     },
+    "shortcut_numbers": {
+      "kind": "switch",
+      "label": "Shortcuts beside tabs and spaces",
+      "description": "The key that goes to each, like ⌘1 and ⌃1. Notifications show it too.",
+      "default": true
+    },
     "pane_where": {
       "kind": "switch",
       "label": "Folder and branch in pane headers",

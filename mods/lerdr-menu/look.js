@@ -5,7 +5,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { layout, layoutOptions, run, setShared, settings, shared, spaces, theme, window } from "herdr";
-import { settle, openGroup } from "./groups.js";
+import { settle, openGroup, spaceNumber } from "./groups.js";
 
 // The theme, with lerdr's own colors made from its text color where another
 // theme was picked: the selection, the hover, a line on the glass, a key.
@@ -116,8 +116,9 @@ export function iconButton(t, id, name, action, size = 28) {
     .on_mouse_down("left", stop).on_click(action).child(svg(icon(name)).size(size > 24 ? 15 : 13));
 }
 
+// The 2px above the text put its capitals in the middle: a line's own box sits high.
 export function keyCap(t, text) {
-  return div().flex_none().min_w(18).h(18).px(5).flex().items_center().justify_center().rounded(4)
+  return div().flex_none().min_w(18).h(18).px(5).pt(2).flex().items_center().justify_center().rounded(4)
     .bg(t.keycap).text_size(10.5).font_medium().text_color(t.muted).child(text);
 }
 
@@ -140,3 +141,6 @@ export function duration(ms) {
 // How the sidebar is drawn (its Display menu), for every window of this app.
 export const VIEW = { mode: "nested", idle: true, branch: true, sort: "priority" };
 export const viewOf = () => ({ ...VIEW, ...(shared("lerdr.view") ?? {}) });
+
+// The command that goes to this space (keys.json binds it to ctrl-1 to ctrl-9).
+export const spaceKey = (id) => `lerdr-bar.space-${spaceNumber(shared(GROUPS), spaces().map((s) => s.id), id)}`;
