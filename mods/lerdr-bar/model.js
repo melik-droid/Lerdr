@@ -117,13 +117,22 @@ export function inboxRemove(list, ...ids) {
 // words apart: the whole prompt, from the line drawn across the screen above it, or
 // all there is when no line shows where it starts. The agent's own text is indented,
 // so a line of dashes in a command doesn't count.
-const BOX = /^[\s─━═│┃╭╮╰╯┌┐└┘├┤┬┴┼_=·•-]*$/;
+//
+// `tab` says why it can only be answered in its own tab, else null:
+// "menu": there is something to pick, without numbers. Text and Enter would pick
+//   whatever is marked. So a reply is only offered at an empty prompt or in an input box.
+// "long": the prompt starts above the screen and the history wasn't given (`complete`
+//   false), so what it would allow can't be told.
+const BOX = /^[\s─━═╌╍┄┅┈┉│┃╭╮╰╯┌┐└┘├┤┬┴┼_=·•-]*$/;
 const OPTION = /^\s*(?:[❯›>▶]\s*)?(\d{1,2})[.)]\s+(.+?)\s*$/;
+const DASHED = /^\s*[╌╍┄┅┈┉]{20,}\s*$/; // drawn around a command or a diff, inside the prompt
 const RULE = /^[╭┌]?[─━]{20,}/;
 const SHOWN = 6; // lines of a prompt shown above its question
 const PROMPT = /^\s*[❯›>](?:\s|$)/;
-const HINT = /for shortcuts|to navigate|to select|Esc to|esc to|⏵⏵|auto mode/;
-export function askOf(text) {
+const PICK = /\b(?:enter|return|space) to (?:confirm|select|choose)/i;
+const CODEX = /^ {0,2}Would you like to .*\?\s*$/; // its prompts start with this
+const HINT = /for shortcuts|to confirm|to navigate|to select|Esc to|esc to|⏵⏵|auto mode/;
+export function askOf(text, { complete = true } = {}) {
   const raw = String(text ?? "").split("\n");
   const lines = raw.map((l) => l.replace(/^\s*[│┃]\s?/, "").replace(/\s*[│┃]\s*$/, "").trimEnd());
   const meaningful = (l) => l.trim() !== "" && !BOX.test(l);
@@ -155,10 +164,38 @@ export function askOf(text) {
   while (asked >= 0 && !says(lines[asked])) asked--;
   let from = asked;
   while (from >= 0 && !RULE.test(raw[from])) from--;
-  const above = lines.slice(from + 1, Math.max(asked, 0)).filter(says).map(line);
+  let tab = null;
+  if (options.length) {
+    // Without a line, the prompt is all there when something else stands above it: that
+    // starts at the edge, while a prompt's own lines are indented.
+    const over = raw.slice(0, Math.max(asked, 0));
+    const whole = complete || from >= 0 || over.some((l) => CODEX.test(l))
+      || (/^\s/.test(raw[asked] ?? "") && over.some((l) => /^\S/.test(l) && !BOX.test(l)));
+    if (!whole) tab = "long";
+  } else {
+    const edge = (l) => Boolean(l?.trim()) && BOX.test(l);
+    const free = top < lines.length && (/^\s*[❯›>]\s*$/.test(lines[top]) || (edge(raw[top - 1]) && edge(raw[top + 1])));
+    if (!free || lines.slice(top).some((l) => PICK.test(l))) tab = "menu";
+  }
+  // Over a menu the question may have an explanation under it.
+  let asks = asked;
+  if (tab === "menu") for (let i = asked; i > from; i--) if (/\?\s*$/.test(lines[i])) { asks = i; break; }
+  const above = lines.slice(from + 1, asked + 1).filter((l, i) => from + 1 + i !== asks && says(l)).map(line);
   const context = from < 0 ? above.slice(-2)
-    : above.length > SHOWN ? [...above.slice(0, SHOWN - 1), `… ${above.length - SHOWN + 1} more lines`] : above;
-  return { question: asked >= 0 ? line(lines[asked]) : "", context, options, about: lines.slice(from + 1, top).join("\n") };
+    : gist(above, raw.slice(from + 1, asked).some((l) => DASHED.test(l)));
+  return { question: asks >= 0 ? line(lines[asks]) : "", context, options: tab ? [] : options, about: lines.slice(from + 1, top).join("\n"), tab };
+}
+
+// A prompt's lines, at most SHOWN: the first ones, but of an edit the lines it changes.
+function gist(above, dashed) {
+  if (above.length <= SHOWN) return above;
+  const changes = (l) => /^\d+\s*[-+]/.test(l) || (dashed && /^[-+]/.test(l));
+  let shown = above.slice(0, SHOWN - 1);
+  if (!/command/i.test(above[0]) && above.some(changes)) {
+    const code = above.findIndex((l) => /^\d+\s/.test(l) || changes(l));
+    shown = [...above.slice(0, Math.min(code, 2)), ...above.filter(changes)].slice(0, SHOWN - 1);
+  }
+  return [...shown, `… ${above.length - shown.length} more lines`];
 }
 
 // The buttons installed mods declare in their mod.json (the convention of the

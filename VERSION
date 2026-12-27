@@ -1,2 +1,2 @@
-1.1
-Answering an agent can no longer approve a different command, notes stay clear of the bottom strip, and Codex and Antigravity can show their limits.
+1.2
+Questions Lerdr can't be sure of, like trusting a folder or a very long command, are answered in the agent's own tab.

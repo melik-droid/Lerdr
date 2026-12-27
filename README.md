@@ -22,7 +22,9 @@ each is doing:
 
 **Answer without going there.** A waiting agent shows its question right under its row,
 with the command it wants to run. Click a choice, or type a reply. Lerdr reads the agent's
-screen again first and sends nothing if the question or the command has changed.
+screen again first and sends nothing if the question or the command has changed. What it
+can't be sure of, like a choice without numbers or a command taller than the screen, it
+leaves to the agent's tab.
 
 **Go anywhere with `⌘P`.** Type a workspace's or a space's name and press Enter to go
 there; accents don't matter. Below are agents by state, every other tab, and commands with

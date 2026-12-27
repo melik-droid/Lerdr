@@ -17,7 +17,7 @@ export function programIcon(p, size, color) {
 
 // The same question, about the same thing: agents ask "Do you want to proceed?" for
 // every command, so the words and the choices alone don't tell two apart.
-const same = (a, b) => a.question === b.question && a.about === b.about
+const same = (a, b) => a.question === b.question && a.about === b.about && a.tab === b.tab
   && a.options.length === b.options.length && a.options.every((o, i) => o.label === b.options[i].label);
 
 const HISTORY = "200"; // lines read above the screen, for a prompt taller than it
@@ -35,15 +35,21 @@ export class Asks {
   // null when the screen can't be read: that says nothing about the question.
   async read(address) {
     try {
-      const { text } = JSON.parse((await hc(["read", address, "--lines", HISTORY, "--json"])).stdout);
-      return typeof text === "string" ? askOf(text) : null;
+      const { text, complete } = JSON.parse((await hc(["read", address, "--lines", HISTORY, "--json"])).stdout);
+      if (typeof text !== "string") return null;
+      const ask = askOf(text, { complete: complete !== false });
+      if (ask.options.length || ask.tab) return ask;
+      // It looks like a place to type. An agent that waits for a permission has something
+      // to pick there, whatever its screen looks like.
+      const { status } = JSON.parse((await hc(["get", address, "--json"])).stdout);
+      return status?.kind === "permission" ? { ...ask, tab: "menu" } : ask;
     } catch { return null; }
   }
 
   // `instead`: it takes the place of another question the person was looking at.
   show(a, ask, instead = false) {
     // No choices: a reply box (input state can't be made while drawing).
-    if (!ask.options.length && !this.replies.has(a.address)) {
+    if (!ask.options.length && !ask.tab && !this.replies.has(a.address)) {
       const input = InputState.new({ placeholder: "Reply…" });
       input.on("submit", (_e, cx) => { this.reply(a, input.value(), cx); cx.notify(); });
       this.replies.set(a.address, input);
@@ -114,7 +120,7 @@ export class Asks {
   // is typed. `type` is the hc command that does it.
   async send(a, key, type, cx) {
     const entry = this.asks.get(a.address);
-    if (!entry?.ask || entry.answering || this.sent.has(a.address) || Date.now() - (entry.changed ?? 0) < UNSEEN) return false;
+    if (!entry?.ask || entry.ask.tab || entry.answering || this.sent.has(a.address) || Date.now() - (entry.changed ?? 0) < UNSEEN) return false;
     entry.answering = true; // before anything is waited for, so a double click answers once
     try {
       const now = await this.read(a.address);
@@ -140,7 +146,7 @@ export class Asks {
   }
 
   // `--force`: hc doesn't type into a waiting agent otherwise, which could answer a
-  // dialog. The screen was just read, and it shows none.
+  // dialog. The screen was just read, and it shows a place to type (`tab` null).
   reply(a, text, cx) {
     if (!text.trim() || this.asks.get(a.address)?.ask?.options.length) return;
     cx.spawn(async (cx) => {
@@ -166,14 +172,16 @@ export class Asks {
       .child(div().flex_1().min_w(0).whitespace_normal().text_size(13).child(o.label));
     const input = this.replies.get(a.address);
     // What a choice would allow; for a reply box in the sidebar the question is enough.
-    const context = roomy || ask.options.length ? ask.context : [];
+    const context = roomy || ask.options.length || ask.tab ? ask.context : [];
     return v_flex().w_full().min_w(0).gap(roomy ? 8 : 4)
       .when(context.length > 0, (el) => el.child(v_flex().w_full().min_w(0).text_size(roomy ? 13 : 12).text_color(t.muted)
         .children(context.map((l) => div().w_full().min_w(0).whitespace_normal().child(l.length > 200 ? `${l.slice(0, 200)}…` : l)))))
       .when(Boolean(ask.question), (el) => el.child(div().w_full().whitespace_normal().text_size(13).text_color(t.foreground)
         .when(roomy, (d) => d.font_semibold()).child(ask.question)))
       .when(ask.options.length > 0, (el) => el.child(v_flex().w_full().ml(roomy ? 0 : -4).children(ask.options.map(choice))))
-      .when(!ask.options.length && Boolean(input), (el) => el.child(Input.new(input).w_full().h(28).px(8).rounded(6)
+      .when(Boolean(ask.tab), (el) => el.child(div().text_size(12).text_color(t.dim)
+        .child(ask.tab === "long" ? "Too long to show here. Answer it in its tab." : "Answer this one in its tab.")))
+      .when(!ask.options.length && !ask.tab && Boolean(input), (el) => el.child(Input.new(input).w_full().h(28).px(8).rounded(6)
         .border_1().border_color(t.input).bg(t.surface).text_size(12.5).text_color(t.foreground)))
       .when(Boolean(now.failed), (el) => el.child(div().text_size(12).text_color(t.blocked).child("Couldn't send that. Try again, or answer in its tab.")));
   }

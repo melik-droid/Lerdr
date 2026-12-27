@@ -57,7 +57,11 @@ secondary text.
   command to run) stands above it, up to 6 lines. Clicking a choice reads the screen again
   and presses the key only if the whole prompt is the same, not just its question; one
   press at a time, and none for 700ms after another question took its place. The other
-  choices fade (130ms), then the block closes; if the key didn't go through, it comes back. Without numbered choices there is a reply box.
+  choices fade (130ms), then the block closes; if the key didn't go through, it comes back. Without numbered choices there is a
+  reply box, but only at an empty prompt or in an input box, and not when `hc get` says
+  `kind: "permission"`: Enter would pick what a menu has marked. A menu without numbers,
+  or a prompt that starts above the screen, says to answer in its tab. An edit shows its
+  changed lines first.
 - **Groups**: the first one takes every space, a later one starts empty and is shown. The
   list, the heading and the agents are the shown group's; pinned agents stay. Clicking a
   group, or `cmd-alt-left` and `cmd-alt-right`, slides its page in 32px from its side (240ms) and goes to its last space. A new
