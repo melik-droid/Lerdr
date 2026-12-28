@@ -15,16 +15,19 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, spaces, machines, panes, focused, run, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, keys, window, settings, layoutOptions } from "herdr";
 import { ROWS, spaceRows, pinnedRows, agentRows, rowSpot, arrivals, agentLabel, attention, topStatus } from "./model.js";
-import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, GROUPS, PALETTE, spaceKey, peekAt } from "./look.js";
-import { groupOf, inGroup, waiting } from "./groups.js";
+import { look, icon, iconButton, keyCap, spaceMark, spaceLabel, statusMark, duration, narrow, viewOf, stop, markColor, groupsNow, goGroup, sidebarWidth, GROUPS, PALETTE, spaceKey, peekAt } from "./look.js";
+import { groupOf, inGroup, stepGroup, waiting } from "./groups.js";
 import { GroupForm } from "./group.js";
 import { menuClosed, opens, under, over } from "./menus.js";
 import { sheet, section, row as menuRow, rule, alpha, shortcut, numberKey } from "./sheet.js";
 import { Asks } from "./ask.js";
 import { Refs } from "./refs.js";
+import { swipe, still } from "./swipe.js";
 
 const PAD = 10; // the list's margin on both sides
 const FOLD = { duration: 220, easing: "ease-in-out" };
+const PAGE = { response: 300, damping: 1 }; // workspaces sliding past; damping 1 never shows past the edge
+const PAGE_MS = 700; // by then it rests
 
 // The spring's width while the sidebar slides: it keeps its full width, pinned to
 // the column's right edge, so it leaves under the window's edge.
@@ -48,9 +51,19 @@ export default class Sidebar extends View {
     this.asks = new Asks("ask");
     this.known = {}; // list -> rows seen settled, for the entrance of new ones
     this.heights = new Map(); // rows whose height depends on their text -> what they measured
-    this.scroll = { spaces: ScrollHandle.new(), agents: ScrollHandle.new() };
-    this.enter = 0; // the page of a group coming in: 1 from the right, -1 from the left
+    // list -> its ScrollHandle: every workspace's page keeps its own place.
+    this.scrolls = Object.fromEntries(["all", ...(shared(GROUPS)?.list ?? []).map((g) => g.id)]
+      .flatMap((id) => [`spaces-${id}`, `agents-${id}`]).map((id) => [id, ScrollHandle.new()]));
+    this.spots = {}; // list -> where its selection last sat
     this.revealed = {};
+    this.page = null; // the group shown, and its place among the groups
+    this.place = 0;
+    this.passing = new Set(); // the groups drawn while the pages slide
+    this.trip = 0;
+    this.names = {}; // group -> how wide its name is in the bottom row
+    this.cut = 0; // counts up when the pages must change places without sliding
+    this.swipe = still();
+    this.fed = false;
     this.pressed = null; // a space being dragged
     this.over = null;
     this.hover = null;
@@ -140,8 +153,7 @@ export default class Sidebar extends View {
       .child(line("inbox", "inbox", "Inbox", shortcut("lerdr-bar.inbox"), said ? `Inbox: ${said}` : "Inbox", "lerdr-inbox", count));
   }
 
-  heading(t, groups) {
-    const group = groups?.list.find((g) => g.id === groups.at);
+  heading(t, group) {
     const menu = (name, file, height) => opens(iconButton(t, name, file, null, 24), name,
       (button) => openOverlay({ mod: "lerdr-sidebar", kind: "popup", at: under(button), width: 236, height, props: { [name]: true, menu: name } })).text_color(t.dim);
     return h_flex().flex_none().h(34).pt(8).pl(PAD + 8).pr(PAD + 2).items_center().text_size(12).font_medium().text_color(t.dim)
@@ -160,13 +172,25 @@ export default class Sidebar extends View {
     const calls = groups?.list?.length ? waiting(groups, agents()) : new Set();
     const cells = (groups?.list ?? []).map((g) => {
       const on = g.id === groups.at, needs = calls.has(g.id);
-      return h_flex().id(`group-${g.id}`).h(26).min_w(26).flex_none().px(on && !rail ? 9 : 5).gap(5).items_center().justify_center().rounded(7).cursor_pointer()
-        .when(on, (el) => el.bg(t.pick)).when(!on, (el) => el.hover((s) => s.bg(t.point)))
+      // The name opens beside the dot as the page slides in: its box goes from the
+      // dot's margin to the width the name measured.
+      const wide = this.names[g.id];
+      return h_flex().id(`group-${g.id}`).relative().h(26).pl(9).flex_none().items_center().rounded(7).cursor_pointer()
+        .when(!on, (el) => el.hover((s) => s.bg(t.point)))
         .tooltip(needs ? `${g.name}: an agent needs you` : g.name)
         .on_click((_e, cx) => { goGroup(g.id); cx.notify(); }).on_mouse_down("right", () => form(g.id))
+        .child(div().id(`group-on-${rail}-${g.id}`).absolute().top(0).bottom(0).left(0).right(0).rounded(7).bg(t.pick)
+          .opacity(on ? 1 : 0).transition("opacity", { duration: 180, easing: "ease-out" }))
         .child(div().size(8).flex_none().rounded_full().bg(markColor(t, g.color)))
-        .when(on && !rail, (el) => el.child(div().max_w(96).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(g.name)))
-        .when(needs, (el) => el.child(statusMark(t, "blocked", `group-mark-${g.id}`, 12)));
+        .when(rail, (el) => el.child(div().w(9).flex_none()))
+        .when(!rail, (el) => el.child(h_flex().id(`group-name-${g.id}`).h_full().flex_none().items_center().overflow_hidden()
+          .when(!on || Boolean(wide), (x) => x.w(on ? wide : 9)).when(Boolean(wide), (x) => x.transition("width", { duration: 240, easing: "ease-out" }))
+          .opacity(on ? 1 : 0).transition("opacity", { duration: 180, easing: "ease-out" })
+          .child(div().id(`group-text-${g.id}`).flex_none().pl(5).pr(9).on_size_change((size, cx) => {
+            const width = Math.ceil(size.width / (settings()?.zoom || 1));
+            if (this.names[g.id] !== width) { this.names[g.id] = width; cx.notify(); }
+          }).child(div().max_w(96).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(g.name)))))
+        .when(needs, (el) => el.child(div().flex_none().pr(6).child(statusMark(t, "blocked", `group-mark-${g.id}`, 12))));
     });
     const add = opens(iconButton(t, "group-add", "plus", null, 24), "group-new", create).text_color(t.dim).tooltip(cells.length ? "New workspace" : "New workspace, to keep spaces apart");
     if (rail) return v_flex().flex_none().py(8).gap(2).items_center().children(cells).child(add);
@@ -446,6 +470,7 @@ export default class Sidebar extends View {
     const shut = entering || r.hidden || !r.height;
     const text = r.kind === "ask" || r.kind === "login";
     return v_flex().id(`slot-${r.key}`).w_full().flex_none().h(shut ? 0 : r.height + r.gap).overflow_hidden().transition("height", FOLD)
+      .on_scroll_wheel((e, cx) => this.wheel(e, cx, true))
       .child(v_flex().id(`in-${r.key}`).w_full().flex_none().pt(r.gap).relative()
         .left(entering && !text ? -16 : 0).opacity(shut ? 0 : 1)
         .transition("left", { duration: 260, delay: 60, easing: "ease-out" })
@@ -457,39 +482,83 @@ export default class Sidebar extends View {
         .child(this.draw(t, r)));
   }
 
-  list(t, id, raw, cx) {
+  list(t, id, raw, leaving, cx) {
     const rows = raw.map((r) => this.size(r));
     const step = arrivals(this.known[id] ?? null, rows.map((r) => r.key));
     this.known[id] = step.known;
-    const scroll = this.scroll[id.startsWith("agents") ? "agents" : "spaces"]; // every group's page shares them
+    // A handle can't be made while drawing: a new workspace's list gets its own right after.
+    const scroll = this.scrolls[id];
+    if (!scroll) cx.timer.after(0, (cx) => { this.scrolls[id] ??= ScrollHandle.new(); cx.notify(); });
     // Drawn closed once, then marked settled, so GPUI animates them open natively.
     if (step.fresh.length) cx.timer.after(30, (cx) => { for (const k of step.fresh) this.known[id]?.add(k); cx.notify(); });
     const fresh = new Set(step.fresh);
-    this.spot = rowSpot(rows);
+    // A page on its way out keeps its selection where it was.
+    this.spot = rowSpot(rows) ?? (leaving ? this.spots[id] : null) ?? null;
+    this.spots[id] = this.spot;
     // Bring the selection into view when it, or its place in the list, changes.
     const on = rows.findIndex((r) => r.on && !r.hidden), at = on < 0 ? "" : `${rows[on].key} ${on}`;
-    if (at && this.revealed[id] !== at) { this.revealed[id] = at; scroll.scroll_to_item(on + 1); }
-    return v_flex().id(`list-${id}`).relative().flex_1().min_h(0).px(PAD).pb(12).overflow_y_scrollbar().track_scroll(scroll)
+    if (at && scroll && this.revealed[id] !== at) { this.revealed[id] = at; scroll.scroll_to_item(on + 1); }
+    return v_flex().id(`list-${id}`).relative().flex_1().min_h(0).px(PAD).pb(12).overflow_y_scrollbar().when(Boolean(scroll), (el) => el.track_scroll(scroll))
       .on_mouse_up("left", (_e, cx) => { if (this.pressed !== null) { this.pressed = null; this.over = null; cx.notify(); } })
       .child(div().id(`pick-${id}`).absolute().left(PAD).right(PAD).rounded(7).bg(t.pick)
         .opacity(this.spot ? 1 : 0).h(this.spot?.height ?? ROWS.agent).top(this.spot?.top ?? 0).spring("top", { response: 220, damping: 0.9 }))
       .children(rows.map((r) => this.slot(t, r, fresh.has(r.key))));
   }
 
+  // ---- one page per workspace ----
+
+  // Two fingers sideways go to the workspace beside. The rows hear it before the
+  // list they are in, which would scroll by it; the sidebar around them hears what
+  // no row did, or the same event once more (`fed`).
+  wheel(e, cx, row = false) {
+    if (!row && this.fed) { this.fed = false; return; }
+    this.fed = row;
+    const { step, sideways } = swipe(this.swipe, e, Date.now());
+    if (sideways) { this.fed = false; cx.stop_propagation(); }
+    const id = step && stepGroup(groupsNow(), step, false);
+    if (id) { goGroup(id); cx.notify(); }
+  }
+
+  // The pages stand side by side on one strip, which slides to the shown one: both
+  // are there all the way, and a change halfway goes on from where the strip is.
+  // At rest only the shown one is drawn. `draw(group, leaving)`: one page.
+  pages(groups, draw, cx) {
+    const all = groups?.list?.length ? groups.list : [null], id = groups?.at ?? null;
+    const at = Math.max(0, all.findIndex((g) => g?.id === id));
+    const was = all.findIndex((g) => (g?.id ?? null) === this.page);
+    // The page left is gone or has moved: a new strip, already in place.
+    if (was !== this.place) { this.cut++; this.passing.clear(); }
+    else if (was !== at) {
+      for (let i = Math.min(was, at); i <= Math.max(was, at); i++) this.passing.add(all[i].id);
+      this.revealed = {};
+      const trip = ++this.trip;
+      cx.timer.after(PAGE_MS, (cx) => { if (trip === this.trip) { this.passing.clear(); cx.notify(); } });
+    }
+    this.page = id;
+    this.place = at;
+    const wide = shared("merdr.sidebar.slide") || sidebarWidth();
+    return div().id("pages").relative().flex_1().min_h(0).w_full().overflow_hidden()
+      .child(div().id(`strip-${this.cut}-${narrow()}`).absolute().top(0).bottom(0).left(-at * wide).w(wide).spring("left", PAGE)
+        .children(all.flatMap((g, i) => (i === at || this.passing.has(g?.id)
+          ? [v_flex().id(`page-${g?.id ?? "all"}`).absolute().top(0).bottom(0).left(i * wide).w(wide).min_h(0).child(draw(g, i !== at))] : []))));
+  }
+
   // ---- the rail ----
 
-  rail(t, places, list, groups) {
+  rail(t, every, list, groups, cx) {
     const cell = (id, on, tip, go, child) => h_flex().flex_none().justify_center().child(h_flex().id(id).relative().w(32).h(26).rounded(7)
       .items_center().justify_center().cursor_pointer().when(on, (el) => el.bg(t.pick)).when(!on, (el) => el.hover((s) => s.bg(t.point)))
-      .tooltip(tip).on_click(go).child(child));
-    return v_flex().id("rail").size_full().min_h(0).gap(2).child(this.tops(t, true))
-      .child(div().flex_none().h(1).mx(24).my(8).bg(t.edge))
-      .child(v_flex().id("rail-list").flex_1().min_h(0).gap(2).pb(12).overflow_y_scrollbar()
-        .children(places.flatMap((p) => [
+      .tooltip(tip).on_click(go).child(child)).on_scroll_wheel((e, cx) => this.wheel(e, cx, true));
+    const page = (g) => v_flex().id("rail-list").size_full().min_h(0).gap(2).pb(12).overflow_y_scrollbar()
+        .children(inGroup(g ? { ...groups, at: g.id } : groups, every).flatMap((p) => [
           cell(`rail-${p.w.id}`, p.w.active && !list.some((a) => a.focused && a.space === p.w.id), [p.w.name, shortcut(spaceKey(p.w.id))].filter(Boolean).join("  "), () => run("space.select", { id: p.w.id }), spaceMark(t, p.w)),
           ...list.filter((a) => a.space === p.w.id && (this.view.idle || a.status !== "idle" || a.focused))
             .map((a) => cell(`rail-${a.address}`, a.focused, this.labels.get(a.address), () => run("pane.focus", { pane: a.pane }), statusMark(t, a.status, `rail-mark-${a.address}`))),
-        ])))
+        ]));
+    return v_flex().id("rail").size_full().min_h(0).gap(2).overflow_hidden().on_scroll_wheel((e, cx) => this.wheel(e, cx))
+      .child(this.tops(t, true))
+      .child(div().flex_none().h(1).mx(24).my(8).bg(t.edge))
+      .child(this.pages(groups, page, cx))
       .child(this.groupBar(t, groups, true));
   }
 
@@ -540,12 +609,12 @@ export default class Sidebar extends View {
 
     const every = this.refs.ordered();
     const groups = groupsNow(), group = groups?.at ?? null;
-    const places = inGroup(groups, every);
+    const places = inGroup(groups, every); // of the group shown
     // Picked spaces that moved, closed or are out of sight are no longer picked.
     for (const id of [...this.marked]) if (!group || !places.some((p) => p.w.id === id)) this.marked.delete(id);
     if (narrow()) {
       setAgentOrder(every.flatMap((s) => list.filter((a) => a.space === s.w.id)).map((a) => a.address));
-      return this.rail(t, places, list, groups);
+      return this.rail(t, every, list, groups, cx);
     }
     const separate = this.view.mode === "separate";
     const build = (places, list, group) => {
@@ -558,31 +627,24 @@ export default class Sidebar extends View {
     // The next and previous agent keys go through every group.
     const whole = build(every, list, null);
     setAgentOrder([...whole.top, ...whole.bottom].filter((r) => r.kind === "agent").map((r) => r.agent.address));
-    const mine = group ? list.filter((a) => a.pinned || groupOf(groups, a.space) === group) : list;
-    const { top, bottom } = group ? build(places, mine, group) : whole;
-    if (group && !places.length) top.push(
-      { key: "group-empty", kind: "note", height: ROWS.space, gap: 0, text: "No spaces in this workspace yet" },
-      { key: "group-new", kind: "note", height: ROWS.space, gap: 0, text: "New space", go: () => run("space.new") });
-
-    // Another group's page comes in from its side of the row. It is drawn beside
-    // its place once, then marked arrived, so GPUI slides it natively.
-    if (this.page && group && this.page !== group) {
-      const at = (id) => groups?.list.findIndex((g) => g.id === id) ?? -1;
-      this.enter = at(group) < at(this.page) ? -1 : 1;
-      this.revealed = {};
-      cx.timer.after(30, (cx) => { this.enter = 0; cx.notify(); });
-    }
-    this.page = group;
-    const page = v_flex().id(`page-${group ?? "all"}`).flex_1().min_h(0).relative().left(this.enter * 32).opacity(this.enter ? 0 : 1)
-      .transition("left", { duration: 240, easing: "ease-out" }).transition("opacity", { duration: 180, easing: "ease-out" })
-      .child(this.heading(t, groups))
-      .child(this.list(t, `spaces-${group ?? "all"}`, top, cx))
-      .when(separate, (el) => el.child(div().flex_none().h(1).bg(t.edge))
-        .child(mine.length ? this.list(t, `agents-${group ?? "all"}`, bottom, cx)
-          : v_flex().flex_1().px(PAD + 8).pt(12).text_size(12).text_color(t.dim).child("Agents show up here when they report what they are doing.")));
+    const page = (g, leaving) => {
+      const id = g?.id ?? "all", here = g ? inGroup({ ...groups, at: g.id }, every) : every;
+      const mine = g ? list.filter((a) => a.pinned || groupOf(groups, a.space) === g.id) : list;
+      const { top, bottom } = g ? build(here, mine, g.id) : whole;
+      if (g && !here.length) top.push(
+        { key: "group-empty", kind: "note", height: ROWS.space, gap: 0, text: "No spaces in this workspace yet" },
+        { key: "group-new", kind: "note", height: ROWS.space, gap: 0, text: "New space", go: () => run("space.new") });
+      return v_flex().size_full().min_h(0)
+        .child(this.heading(t, g))
+        .child(this.list(t, `spaces-${id}`, top, leaving, cx))
+        .when(separate, (el) => el.child(div().flex_none().h(1).bg(t.edge))
+          .child(mine.length ? this.list(t, `agents-${id}`, bottom, leaving, cx)
+            : v_flex().flex_1().px(PAD + 8).pt(12).text_size(12).text_color(t.dim).child("Agents show up here when they report what they are doing.")));
+    };
     return ride(v_flex().id("sidebar").min_h(0).text_size(13).overflow_hidden()
+      .on_scroll_wheel((e, cx) => this.wheel(e, cx))
       .child(this.tops(t, false))
-      .child(page)
+      .child(this.pages(groups, page, cx))
       .child(this.groupBar(t, groups, false)));
   }
 }

@@ -53,10 +53,11 @@ export function openGroup(s, id, spaces) {
   return { groups: { ...s, at: id }, space: mine.includes(s.last[id]) ? s.last[id] : mine[0] ?? null };
 }
 
-// The group `by` places on (1 or -1), round the ends. null: there is no other.
-export function stepGroup(s, by) {
+// The group `by` places on (1 or -1), round the ends unless `round` is false.
+// null: there is no other.
+export function stepGroup(s, by, round = true) {
   const n = s?.list?.length ?? 0, at = n > 1 ? s.list.findIndex((g) => g.id === s.at) : -1;
-  return at < 0 ? null : s.list[(at + by + n) % n].id;
+  return at < 0 ? null : s.list[round ? (at + by + n) % n : at + by]?.id ?? null;
 }
 
 // The nth space (from 1) as the sidebar lists them: of the group shown, or of all

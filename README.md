@@ -50,7 +50,8 @@ space). It hides idle agents and branch names too.
 
 **Keep work and home apart.** Put spaces in workspaces and see one workspace at a time.
 *New workspace* at the bottom of the sidebar makes the first one, `+` the next. Switch in
-that row, or with `⌘⌥←` and `⌘⌥→`; a workspace where an agent needs you is marked there.
+that row, by swiping sideways with two fingers over the sidebar, or with `⌘⌥←` and
+`⌘⌥→`; in the row, a workspace where an agent needs you is marked.
 To move spaces, `⌘`-click the ones you want and right-click, then pick a workspace.
 Right-click a workspace to rename, recolor or delete it. Go to, the inbox and the agent
 switcher still reach all of them.
