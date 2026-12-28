@@ -1,2 +1,2 @@
-1.3
-Swipe sideways with two fingers over the sidebar to change workspace, and workspaces now slide smoothly from one to the next.
+1.3.1
+The workspace shortcuts and scrolling over the tabs now stop at the first and the last one instead of going round.

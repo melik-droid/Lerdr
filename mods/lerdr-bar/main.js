@@ -9,7 +9,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, notify, window } from "herdr";
-import { stackTop, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
+import { stackTop, tabBeside, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
 import { opens, under } from "./menus.js";
 import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
 import { stepGroup, nthSpace } from "./groups.js";
@@ -62,10 +62,11 @@ export default class Bar extends View {
           if (id) run("space.select", { id });
         }
         else if (c === "next-group" || c === "prev-group") {
-          // Without another group the keys keep Herdr's meaning: the split beside.
-          const next = c === "next-group", id = stepGroup(groupsNow(), next ? 1 : -1);
+          // They stop at the last and the first group. Without another group the
+          // keys keep Herdr's meaning: the split beside.
+          const next = c === "next-group", groups = groupsNow(), id = stepGroup(groups, next ? 1 : -1);
           if (id) goGroup(id);
-          else run("pane.go", { direction: next ? "right" : "left" });
+          else if (!(groups?.list?.length > 1)) run("pane.go", { direction: next ? "right" : "left" });
         }
         else if (c === "update") this.update(true, cx);
         // Go to's "Show changes" and "Show files", once the tab it went to is the shown one.
@@ -268,10 +269,11 @@ export default class Bar extends View {
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
   // small events per gesture: a short swipe switches one tab, a longer one keeps
-  // going a tab per 60 px, at most one every 100 ms so each shows.
+  // going a tab per 60 px, at most one every 100 ms so each shows. It stops at the
+  // first and the last tab, where Herdr's tab.prev and tab.next go round.
   wheel(e) {
     if (e.delta_lines) {
-      if (e.delta_lines.y) run(e.delta_lines.y > 0 ? "tab.prev" : "tab.next");
+      if (e.delta_lines.y) this.stepTab(e.delta_lines.y > 0 ? -1 : 1);
       return;
     }
     const s = this.swipe, now = Date.now();
@@ -282,7 +284,12 @@ export default class Bar extends View {
     s.acc -= Math.sign(s.acc) * (s.steps ? 60 : 20);
     s.steps++;
     s.last = now;
-    run(e.delta.y > 0 ? "tab.prev" : "tab.next");
+    this.stepTab(e.delta.y > 0 ? -1 : 1);
+  }
+
+  stepTab(by) {
+    const id = tabBeside(spaces().find((s) => s.active)?.tabs, by);
+    if (id) run("tab.select", { id });
   }
 
   tabs(t, space, cx) {

@@ -65,7 +65,7 @@ secondary text.
 - **Groups**: the first one takes every space, a later one starts empty and is shown. The
   list, the heading and the agents are the shown group's; pinned agents stay. Clicking a
   group, `cmd-alt-left` and `cmd-alt-right`, or two fingers sideways over the sidebar (one
-  group per swipe, stopping at the ends) goes to its last space. The groups' pages stand
+  group per swipe) goes to its last space; the keys and the swipe stop at the first and the last group. The groups' pages stand
   side by side on one strip that springs to the shown one (response 300ms, damping 1), so
   the old page leaves as the new one comes; the names below open and close in 240ms. A new
   space joins the group shown, and the sidebar follows the shown space into its group. A

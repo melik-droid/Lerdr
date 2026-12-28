@@ -20,6 +20,12 @@ export function paneTitle(pane, home) {
   return pane.title || "";
 }
 
+// The tab `by` places from the shown one (1 or -1). null: there is none that way.
+export function tabBeside(tabs, by) {
+  const at = tabs?.findIndex((tab) => tab.active) ?? -1;
+  return at < 0 ? null : tabs[at + by]?.id ?? null;
+}
+
 // Where the selected item of a list sits: the sum of the sizes before it, plus the
 // gap between items (a row's height down a list, a tab's width across the tab bar).
 // null when nothing is selected, the index is out of range, or a row at or above

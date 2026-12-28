@@ -515,7 +515,7 @@ export default class Sidebar extends View {
     this.fed = row;
     const { step, sideways } = swipe(this.swipe, e, Date.now());
     if (sideways) { this.fed = false; cx.stop_propagation(); }
-    const id = step && stepGroup(groupsNow(), step, false);
+    const id = step && stepGroup(groupsNow(), step);
     if (id) { goGroup(id); cx.notify(); }
   }
 
