@@ -531,6 +531,25 @@ export function agentLabel(a, tab, many = false) {
   return telling ? live : program || a.address;
 }
 
+// What a tab shows of its agents, in the split's order: `lead`, the one it goes by
+// (with the keyboard, else the one last used there, `last` its address, else the
+// first), an icon for each up to three, the lead's always among them, and how many `more`.
+const ICONS = 3;
+export function tabAgents(list, last) {
+  const lead = list.find((a) => a.focused) ?? list.find((a) => a.address === last) ?? list[0];
+  const icons = list.slice(0, ICONS);
+  if (lead && !icons.includes(lead)) icons[ICONS - 1] = lead;
+  return { lead, icons, more: list.length - icons.length };
+}
+
+// A tab's label when it holds agents. The name someone gave a tab with several is
+// the tab's, so it goes before theirs.
+export function tabLabel(tab, list, lead) {
+  const many = list.length > 1;
+  if (many && tab.named && !list.some((a) => a.program?.name === tab.name)) return tab.name;
+  return agentLabel(lead, tab, many);
+}
+
 // Text as a search compares it: no case and no accents, so "kisisel" finds "Kişisel".
 export const plain = (text) => String(text ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
 

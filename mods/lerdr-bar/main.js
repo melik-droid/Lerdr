@@ -9,7 +9,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, focused, agents, run, openOverlay, shared, setShared, layout, settings, updates, nextCommand, layoutOptions, exec, appHome, watchFolder, readTextFile, writeTextFile, checking, setBadge, notify, window } from "herdr";
-import { stackTop, tabBeside, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, recentAgents } from "./model.js";
+import { stackTop, tabBeside, arrivals, slideWidth, attention, modButtons, panelBlocks, agentLabel, tabAgents, tabLabel, recentAgents } from "./model.js";
 import { opens, under } from "./menus.js";
 import { look, icon, iconButton, keyCap, find, SIDEBAR, sidebarWidth, lightsWidth, statusMark, spaceMark, spaceLabel, diffMark, stop, groupsNow, goGroup } from "./look.js";
 import { stepGroup, nthSpace } from "./groups.js";
@@ -26,6 +26,8 @@ const SIDEBAR_MS = 260;
 const PANEL_MS = 220;
 const PANEL = 368, PANEL_MIN = 280;
 const TAB = 28;
+const NAME_MS = 200; // a tab growing or shrinking to a new name
+const MOVE_MS = 450; // the selection going from one tab to another, settled
 const RAIL = 48; // where there are no window buttons to make room for
 
 export default class Bar extends View {
@@ -34,7 +36,13 @@ export default class Bar extends View {
     this.known = null; // tabs seen settled, for the entrance of new ones
     this.lastSlide = null; // where the selection last sat
     this.scroll = ScrollHandle.new();
+    this.lastIn = {}; // tab id -> the agent last used in it, for a split's name
     this.widths = {}; // tab id -> measured width, for the sliding selection
+    this.names = {}; // tab id -> its name's own width, which the box around it (boxes) slides to
+    this.boxes = {};
+    this.renamed = 0; // when a name last took another width
+    this.moves = 0; // counts the selection's moves between tabs
+    this.movingTo = null; // the tab it is on its way to
     this.hoverTab = null;
     this.barH = 0;
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
@@ -292,6 +300,12 @@ export default class Bar extends View {
     if (id) run("tab.select", { id });
   }
 
+  // How wide a tab is once its name's box has slid to where it is going.
+  wide(id) {
+    const width = this.widths[id], box = this.boxes[id];
+    return width && box && this.names[id] ? width - box + this.names[id] : width;
+  }
+
   tabs(t, space, cx) {
     const shown = space?.tabs ?? [];
     const active = shown.findIndex((tab) => tab.active);
@@ -304,11 +318,18 @@ export default class Bar extends View {
     // One selection slides to the active tab: its place is the measured widths of
     // the tabs before it. One not measured yet (just opened) has no place, so the
     // selection waits where it was and springs over once it is known.
-    const measured = active >= 0 ? stackTop(shown.map((c) => this.widths[c.id]), active, 2) : null;
+    const measured = active >= 0 ? stackTop(shown.map((c) => this.wide(c.id)), active, 2) : null;
     const slide = measured ?? (active >= 0 && fresh.size ? this.lastSlide : null);
     if (measured) this.lastSlide = measured;
     const at = active + (slide ? 1 : 0); // the selection is the first child
     if (shown[active]?.id !== this.selected || active !== this.selectedIndex) {
+      // Only on its way is the selection drawn by itself. At rest the tab has it as its
+      // own ground, so the two are one when the tab grows or shrinks with its name.
+      if (this.selected && slide) {
+        const move = ++this.moves;
+        this.movingTo = shown[active]?.id ?? null;
+        cx.timer.after(MOVE_MS, (cx) => { if (move === this.moves) { this.movingTo = null; cx.notify(); } });
+      }
       this.selected = shown[active]?.id;
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(at);
@@ -316,9 +337,12 @@ export default class Bar extends View {
     const all = agents(), ps = panes();
     const item = (c, i) => {
       const mine = all.filter((a) => a.tab === c.id);
-      const lead = ps.find((p) => p.tab === c.id && p.program?.agent) ?? ps.find((p) => p.tab === c.id);
-      const program = lead?.program;
-      const name = mine[0] ? agentLabel(mine[0], c, mine.length > 1) : c.named ? c.name : program?.name ?? "Terminal";
+      const { lead, icons, more } = tabAgents(mine, this.lastIn[c.id]);
+      if (lead?.focused) this.lastIn[c.id] = lead.address;
+      const many = mine.length > 1;
+      const program = (lead ?? ps.find((p) => p.tab === c.id && p.program?.agent) ?? ps.find((p) => p.tab === c.id))?.program;
+      const programIcon = (p) => (p.tint ? svg(p.icon).size(14).flex_none().text_color(t.muted) : image(p.icon).size(14).flex_none());
+      const name = lead ? tabLabel(c, mine, lead) : c.named ? c.name : program?.name ?? "Terminal";
       const entering = fresh.has(c.id);
       const number = numberKey(`tab.select:${i + 1}`);
       return h_flex().id(`tab-${c.id}`).relative().h(TAB).px(10).gap(7).rounded(7).items_center().flex_none().text_size(13).cursor_pointer()
@@ -331,7 +355,7 @@ export default class Bar extends View {
         })
         .left(entering ? -18 : 0).opacity(entering ? 0 : 1)
         .transition("left", { duration: 260, easing: "ease-out" }).transition("opacity", { duration: 260, easing: "ease-out" })
-        .when(!slide && c.active, (el) => el.bg(t.pick))
+        .when(c.active && !(slide && this.movingTo === c.id), (el) => el.bg(t.pick))
         .text_color(c.active ? t.foreground : t.muted)
         .child(div().id(`tab-hover-${c.id}`).absolute().top(0).left(0).right(0).h(TAB).rounded(7).bg(t.point)
           .opacity(this.hoverTab === c.id && !c.active ? 1 : 0).transition("opacity", { duration: 120, easing: "ease-out" }))
@@ -348,8 +372,26 @@ export default class Bar extends View {
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "lerdr-menu", kind: "popup", width: 230, height: 380, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        .when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).flex_none().text_color(t.muted) : image(program.icon).size(14).flex_none()))
-        .child(div().max_w(180).truncate().when(c.active, (el) => el.font_medium()).child(c.zoomed ? `${name} · zoomed` : name))
+        .when(!many && Boolean(program?.icon), (el) => el.child(programIcon(program)))
+        // A split's agents, in its order; the one the tab goes by stands out.
+        .when(many, (el) => el.tooltip(mine.map((a) => agentLabel(a, c, true)).join("  ·  "))
+          .child(h_flex().flex_none().gap(4).items_center()
+            .children(icons.filter((a) => a.program?.icon).map((a) => div().id(`tab-agent-${a.address}`).flex_none()
+              .opacity(a === lead ? 1 : 0.45).transition("opacity", { duration: 160, easing: "ease-out" }).child(programIcon(a.program))))
+            .when(more > 0, (x) => x.child(div().text_size(11).text_color(t.dim).child(`+${more}`)))))
+        // The name is as wide as it is; the box around it slides there, and the rest of the row with it.
+        .child(h_flex().id(`tab-box-${c.id}`).flex_none().overflow_hidden()
+          .when(this.names[c.id] > 0, (el) => el.w(this.names[c.id]).transition("width", { duration: NAME_MS, easing: "ease-out" }))
+          .on_size_change((size) => { this.boxes[c.id] = size.width / (settings()?.zoom || 1); })
+          .child(div().id(`tab-name-${c.id}`).flex_none().max_w(180).truncate().when(c.active, (el) => el.font_medium())
+            .on_size_change((size, cx) => {
+              const width = size.width / (settings()?.zoom || 1);
+              if (this.names[c.id] === width) return;
+              if (this.names[c.id]) this.renamed = Date.now();
+              this.names[c.id] = width;
+              cx.notify();
+            })
+            .child(c.zoomed ? `${name} · zoomed` : name)))
         .when(["working", "blocked", "done"].includes(c.status), (el) => el.child(statusMark(t, c.status, `tab-mark-${c.id}`, 12)))
         // The shown tab has its x where the others have their key, equally wide.
         .when(Boolean(number) && !c.active, (el) => el.child(keyCap(t, number).min_w(KEY)))
@@ -358,12 +400,13 @@ export default class Bar extends View {
           .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg(icon("x")).size(11)))));
     };
     // As wide as its tabs, so the + stays beside the last one; less when they don't fit.
-    const total = shown.reduce((sum, c) => sum + (this.widths[c.id] ?? 120) + 2, 0);
-    return h_flex().id("tab-scroll").relative().flex_initial().w(total).min_w(60).h_full().items_center().gap(2).overflow_x_scrollbar().track_scroll(this.scroll)
+    const total = shown.reduce((sum, c) => sum + (this.wide(c.id) ?? 120) + 2, 0);
+    const renaming = Date.now() - this.renamed < NAME_MS;
+    return h_flex().id("tab-scroll").relative().flex_initial().w(total).transition("width", { duration: renaming ? NAME_MS : 1, easing: "ease-out" }).min_w(60).h_full().items_center().gap(2).overflow_x_scrollbar().track_scroll(this.scroll)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel((e) => this.wheel(e))
       .on_size_change((size, cx) => { this.barH = size.height / (settings()?.zoom || 1); if (active >= 0) this.scroll.scroll_to_item(at); cx.notify(); })
-      .when(Boolean(slide), (el) => el.child(div().id("tab-slide").absolute().top(Math.max(0, (this.barH - TAB) / 2)).h(TAB).rounded(7).bg(t.pick)
+      .when(Boolean(slide), (el) => el.child(div().id("tab-slide").opacity(this.movingTo ? 1 : 0).absolute().top(Math.max(0, (this.barH - TAB) / 2)).h(TAB).rounded(7).bg(t.pick)
         .left(slide.top).w(slide.height).spring("left", { response: 220, damping: 0.9 }).spring("width", { response: 220, damping: 0.9 })))
       .children(shown.map(item));
   }

@@ -8,7 +8,8 @@
 import { View, image } from "gpui-kit";
 import { InputState, ScrollHandle } from "gpui-base";
 import { menuClosed } from "./menus.js";
-import { sheet, searchLine, chip, tag, row, note, empty, keysLine, list as list_, ROW, ROW2 } from "./sheet.js";
+import { dim, undim } from "./dim.js";
+import { sheet, framed, searchLine, chip, tag, row, note, empty, keysLine, list as list_, ROW, ROW2 } from "./sheet.js";
 import { exec, focused, spaces, panes, home, props, closeOverlay, theme, checking, nextCommand, run, shared } from "herdr";
 import { shortFolder, claudeProject, sessionRows, ago } from "./model.js";
 
@@ -34,6 +35,9 @@ export default class LerdrSessions extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
+    this.risen = false;
+    cx.timer.after(16, (cx) => { this.risen = true; cx.notify(); });
+    if (!checking()) dim(props()?.overlay);
     this.rows = null; // null while reading
     this.at = 0;
     this.filter = InputState.new({ placeholder: "Search Claude sessions…" });
@@ -67,6 +71,7 @@ export default class LerdrSessions extends View {
   // Herdr calls it too, when a press beside it closes it.
   close() {
     menuClosed("lerdr-sessions");
+    undim(props()?.overlay);
     closeOverlay(props()?.overlay);
   }
 
@@ -104,7 +109,7 @@ export default class LerdrSessions extends View {
       : this.rows === null ? empty(t, "Reading sessions…")
         : !n ? (this.filter.value().trim() ? empty(t, "No session matches.") : empty(t, "No Claude Code sessions here yet.", "They show up once Claude Code runs in this space's folders."))
           : null;
-    return sheet(t, "lerdr-sessions").track_focus(this.handle)
+    return framed(t, sheet(t, "lerdr-sessions"), this.risen).relative().track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape") return this.close();
         if (e.key === "down" && n) this.at = (this.at + 1) % n;

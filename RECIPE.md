@@ -25,7 +25,9 @@ Left to right:
     a quiet "+ New workspace" button in the middle.
 - **Work column**, solid `surface` (`#ffffff` light, `#0d0d0e` dark), with 1px `border`
   lines (`#e6e7ea` / `#232427`) between its parts:
-  - **Top row, 48px**: 28px tabs, each ending in its key (`⌘1`) in the same box (the shown tab has its x there), and +, then Changes with its line counts, Files, other
+  - **Top row, 48px**: 28px tabs, each ending in its key (`⌘1`) in the same box (the shown tab has its x there), and +. A split
+    with several agents has an icon for each (three, then `+1`), all but one at 45%: the one the tab
+    goes by, last used there. A name given to the tab goes before theirs. Beside the tabs: Changes with its line counts, Files, other
     mods' buttons, editor, sessions, notes, Settings. With the sidebar hidden, it also
     has the sidebar button, the space's name and the inbox.
   - **Terminals**, split by a 1px line. Each pane has a 34px header: program icon,
@@ -120,6 +122,9 @@ secondary text.
 - `lerdr-goto` and `lerdr-inbox`: the inbox subclasses Go to (a copy, `goto.js`).
 - `lerdr-status`, `lerdr-pane-header`, `lerdr-menu`, `lerdr-new`, `lerdr-open`,
   `lerdr-sessions`, `lerdr-notes`, `lerdr-switcher`, `lerdr-peek`, `lerdr-macos-toast`: the rest.
+- `lerdr-dim`: the dark (35% black) behind Go to, the inbox, Open folder in and Claude
+  sessions. It comes in 180ms and goes in 140ms; the panel itself drops 10px in 180ms.
+  One such panel is open at a time.
   `lerdr-icons` only holds pictures.
 - Copied into each mod that uses them: `model.js` (pure logic), `look.js` (marks and
   buttons), `ask.js` (questions), `sheet.js` (popups), `menus.js` (a popup's button closes

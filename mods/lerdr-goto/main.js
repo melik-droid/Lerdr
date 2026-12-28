@@ -13,7 +13,8 @@ import { Asks, programIcon } from "./ask.js";
 import { look, icon, statusMark, spaceMark, diffMark, keyCap, duration, markColor, goGroup, GROUPS, peekAt } from "./look.js";
 import { groupOf } from "./groups.js";
 import { menuClosed } from "./menus.js";
-import { sheet, searchLine, empty, rule, shortcut } from "./sheet.js";
+import { dim, undim } from "./dim.js";
+import { sheet, framed, searchLine, empty, rule, shortcut } from "./sheet.js";
 import { readDiff } from "./git.js";
 
 const MID = 436; // both columns' height
@@ -79,6 +80,7 @@ export default class Goto extends View {
     cx.timer.after(600, () => this.input.focus());
     cx.timer.after(16, (cx) => { this.risen = true; cx.notify(); });
     if (checking()) return;
+    dim(props()?.overlay);
     // The picked one's last lines, kept current while the panel is open.
     cx.timer.every(2000, (cx) => { if (this.detail) this.read(this.detail.key, cx, true); this.asks.refresh(agents().filter((a) => a.status === "blocked"), cx); });
     if (!this.inbox) cx.spawn(async (cx) => {
@@ -93,6 +95,7 @@ export default class Goto extends View {
   // Herdr calls it too, when a press beside it closes it.
   close() {
     menuClosed(this.inbox ? "lerdr-inbox" : "lerdr-goto");
+    undim(props()?.overlay);
     closeOverlay(props()?.overlay);
   }
 
@@ -432,11 +435,7 @@ export default class Goto extends View {
       .when(Boolean(action), (el) => el.cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(action))
       .child(label).children(keys.map((k) => keyCap(t, k)));
     const notes = this.inbox && (shared("merdr.inbox") ?? []).length > 0;
-    return sheet(t, this.inbox ? "lerdr-inbox" : "lerdr-goto").relative().track_focus(this.handle)
-      // The frame is drawn here (mod.json: frame none), so it comes in with what it holds.
-      .rounded(10).border(1).border_color(t.border).shadow_lg()
-      .top(this.risen ? 0 : -8).opacity(this.risen ? 1 : 0)
-      .transition("top", { duration: 140, easing: "ease-out" }).transition("opacity", { duration: 100, easing: "ease-out" })
+    return framed(t, sheet(t, this.inbox ? "lerdr-inbox" : "lerdr-goto"), this.risen).relative().track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
       .when(this.inbox, (el) => el.key_context("LerdrInbox").on_action("inbox.next", (_e, cx) => this.step(1, cx)).on_action("inbox.prev", (_e, cx) => this.step(-1, cx)))
       // Esc closes the actions first; with none, Herdr closes the panel.

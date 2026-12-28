@@ -25,6 +25,14 @@ export function sheet(t, id) {
   return v_flex().id(id).w_full().min_h(0).bg(t.popover).text_color(t.foreground).text_size(13);
 }
 
+// A panel's own frame (mod.json: frame none), so it comes in with what it holds:
+// drawn a little high and clear once (`risen` false), then GPUI brings it in.
+export function framed(t, el, risen) {
+  return el.rounded(10).border(1).border_color(t.border).shadow_lg()
+    .top(risen ? 0 : -10).opacity(risen ? 1 : 0)
+    .transition("top", { duration: 180, easing: "ease-out" }).transition("opacity", { duration: 140, easing: "ease-out" });
+}
+
 // The top line as a search field: a magnifier, the field, and whatever goes on
 // its right (a place, a count).
 export function searchLine(t, state, right) {

@@ -7,7 +7,8 @@
 import { View, div, image, svg } from "gpui-kit";
 import { ScrollHandle } from "gpui-base";
 import { menuClosed } from "./menus.js";
-import { sheet, titleLine, row, key, note, empty, keysLine, list as list_, ROW } from "./sheet.js";
+import { dim, undim } from "./dim.js";
+import { sheet, framed, titleLine, row, key, note, empty, keysLine, list as list_, ROW } from "./sheet.js";
 import { exec, focused, spaces, panes, home, appHome, props, closeOverlay, theme, checking, nextCommand, setShared } from "herdr";
 import { shortFolder, editorOrder } from "./model.js";
 
@@ -59,6 +60,9 @@ export default class LerdrOpen extends View {
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.scroll = ScrollHandle.new();
+    this.risen = false;
+    cx.timer.after(16, (cx) => { this.risen = true; cx.notify(); });
+    if (!checking()) dim(props()?.overlay);
     this.found = null; // null while looking
     this.error = null;
     this.at = 0;
@@ -112,6 +116,7 @@ export default class LerdrOpen extends View {
   // Herdr calls it too, when a press beside it closes it.
   close() {
     menuClosed("lerdr-open");
+    undim(props()?.overlay);
     closeOverlay(props()?.overlay);
   }
 
@@ -141,7 +146,7 @@ export default class LerdrOpen extends View {
       onClick: () => this.open(e), onPoint: (cx) => { if (this.at !== i) { this.at = i; cx.notify(); } },
       meta: [e.id === last ? note(t, "last used") : null, i < 9 ? key(t, String(i + 1)) : null],
     });
-    return sheet(t, "lerdr-open").track_focus(this.handle)
+    return framed(t, sheet(t, "lerdr-open"), this.risen).relative().track_focus(this.handle)
       .on_key_down((ev, cx) => {
         const k = ev.key;
         if (ev.modifiers?.control || ev.modifiers?.platform || ev.modifiers?.alt) return;

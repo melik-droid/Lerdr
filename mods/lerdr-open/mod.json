@@ -2,7 +2,7 @@
   "place": "none",
   "title": "Open folder in",
   "focusable": true,
-  "overlay": { "kind": "popup", "at": "top", "offset": 72, "width": 400, "height": 0.8 },
+  "overlay": { "kind": "popup", "at": "top", "offset": 72, "width": 400, "height": 0.8, "frame": "none" },
   "palette": [
     { "title": "Open folder in…", "command": "mod.open", "args": { "name": "lerdr-open" }, "words": "editor vscode cursor zed finder ide" }
   ]
